@@ -35,9 +35,11 @@ axl run "prompt"          Send one prompt and print the reply
 axl models                List model IDs from NVIDIA
 axl test                  Check the key and the selected model
 axl auth <api-key>        Save the NVIDIA API key on this machine
+axl harness "task"        Run one agent with tools
+axl boss "goal"           Boss plans tasks and runs one agent for each task
 ```
 
-Options: `-m, --model <id>`, `-k, --key <key>`, `-s, --session <name>`, `--base-url <url>`.
+Options: `-m, --model <id>`, `-k, --key <key>`, `-s, --session <name>`, `--base-url <url>`, `--max-tasks <n>`, `--steps <n>`.
 
 Prompt from a pipe: `echo "prompt" | axl` or `cat notes.txt | axl run` sends one prompt and exits. The prompt can also come from a file: `axl < notes.txt`.
 
@@ -46,6 +48,14 @@ Sessions: the interactive chat saves its history in `~/.config/axl/sessions/<nam
 Stop a reply: press Ctrl+C while the reply is streaming. The CLI stops the request and saves the partial reply in the session.
 
 Inside the interactive chat: `/model [id]`, `/models`, `/new`, `/help`, `/exit`.
+
+### Agents: harness and boss
+
+`axl harness "task"` runs one agent in the current folder. The agent works in a loop: it asks the model for the next step, runs the tools the model asks for, and sends the results back. It stops when the model gives a final reply. The tools are `run_command` (shell command, 60 second limit), `read_file`, `write_file` and `list_dir`. Use `--steps <n>` to change the step limit (default 12). `axl agent` is the same command.
+
+`axl boss "goal"` starts a boss agent. The boss first breaks the goal into a short task list (JSON). Then it starts one worker agent for each task, one after another, in the same folder. Each worker uses the same tools as `axl harness`. In the end the boss reads all worker reports and prints one final answer. Use `--max-tasks <n>` to limit the task list (default 6).
+
+The API calls for agents do not stream. The CLI prints `[tool] name ...` before each tool call. Press Ctrl+C to stop a run.
 
 ### Shell completion (bash and zsh)
 

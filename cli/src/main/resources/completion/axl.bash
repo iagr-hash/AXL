@@ -6,8 +6,8 @@ _axl_complete() {
     local cur prev commands opts
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    commands="chat run models test auth completion help version"
-    opts="-h --help -v --version -m --model -k --key -s --session --base-url"
+    commands="chat run models test auth harness agent boss completion help version"
+    opts="-h --help -v --version -m --model -k --key -s --session --base-url --max-tasks --steps"
 
     case "$prev" in
         -m|--model)
@@ -26,7 +26,7 @@ _axl_complete() {
             COMPREPLY=( $(compgen -W "bash zsh" -- "$cur") )
             return 0
             ;;
-        -k|--key|--base-url|auth)
+        -k|--key|--base-url|--max-tasks|--steps|auth)
             return 0
             ;;
     esac
@@ -41,7 +41,7 @@ _axl_complete() {
     local -i i=1
     while (( i < COMP_CWORD )); do
         case "${COMP_WORDS[i]}" in
-            -m|--model|-k|--key|-s|--session|--base-url) (( i += 2 )) ;;
+            -m|--model|-k|--key|-s|--session|--base-url|--max-tasks|--steps) (( i += 2 )) ;;
             -*) (( i += 1 )) ;;
             *) break ;;
         esac

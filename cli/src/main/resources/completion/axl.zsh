@@ -25,11 +25,11 @@ _axl() {
         compadd bash zsh
         return
     fi
-    if [[ "$prev" == "-k" || "$prev" == "--key" || "$prev" == "--base-url" || "$prev" == "auth" ]]; then
+    if [[ "$prev" == "-k" || "$prev" == "--key" || "$prev" == "--base-url" || "$prev" == "--max-tasks" || "$prev" == "--steps" || "$prev" == "auth" ]]; then
         return
     fi
     if [[ "$cur" == -* ]]; then
-        compadd -- -h --help -v --version -m --model -k --key -s --session --base-url
+        compadd -- -h --help -v --version -m --model -k --key -s --session --base-url --max-tasks --steps
         return
     fi
     # Complete the command when no command word has been typed yet.
@@ -37,7 +37,7 @@ _axl() {
     local -i i=2
     while (( i < CURRENT )); do
         case "${words[i]}" in
-            -m|--model|-k|--key|-s|--session|--base-url) (( i += 2 )) ;;
+            -m|--model|-k|--key|-s|--session|--base-url|--max-tasks|--steps) (( i += 2 )) ;;
             -*) (( i += 1 )) ;;
             *) break ;;
         esac
@@ -50,6 +50,9 @@ _axl() {
             'models:List model IDs from NVIDIA'
             'test:Check the key and the selected model'
             'auth:Save the NVIDIA API key on this machine'
+            'harness:Run one agent with tools (files and shell commands)'
+            'agent:Same as harness'
+            'boss:Boss plans tasks and runs one agent for each task'
             'completion:Print the shell completion script (bash or zsh)'
             'help:Show this help'
             'version:Show the version'

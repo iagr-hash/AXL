@@ -27,6 +27,19 @@ data class AxlResult(
 /** Result of a model list request. */
 data class AxlModels(val ok: Boolean, val models: List<String>, val error: String = "")
 
+/** One tool call requested by the model. arguments is a JSON string. */
+data class AxlToolCall(val id: String, val name: String, val arguments: String)
+
+/** Result of one non-streaming call. toolCalls is empty for a normal reply. */
+data class AxlTurn(
+    val ok: Boolean,
+    val text: String,
+    val toolCalls: List<AxlToolCall> = emptyList(),
+    val cancelled: Boolean = false,
+    val retryable: Boolean = false,
+    val statusCode: Int = 0
+)
+
 /**
  * Small client for the NVIDIA chat API. Works on the JVM and on Android.
  * Create one client per request if you need to cancel the request.
@@ -207,6 +220,84 @@ class AxlClient(
                 }
             }
             return networkError(e)
+        } finally {
+            activeConn = null
+            conn?.disconnect()
+        }
+    }
+
+    /**
+     * Sends one non-streaming chat request. Use this for tool calling loops.
+     * messages and tools use the OpenAI JSON format.
+     */
+    fun complete(
+        model: String,
+        messages: JSONArray,
+        tools: JSONArray? = null,
+        maxTokens: Int = 2048,
+        temperature: Double = 0.2
+    ): AxlTurn {
+        if (cancelled) {
+            return AxlTurn(false, "", cancelled = true)
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            val body = JSONObject()
+            body.put("model", model)
+            body.put("messages", messages)
+            body.put("max_tokens", maxTokens)
+            body.put("temperature", temperature)
+            body.put("stream", false)
+            if (tools != null && tools.length() > 0) {
+                body.put("tools", tools)
+                body.put("tool_choice", "auto")
+            }
+
+            conn = open("$baseUrl/chat/completions")
+            activeConn = conn
+            conn.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
+
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val raw = conn.errorStream?.let { readAll(it) } ?: ""
+                return AxlTurn(false, describeError(code, extractErrorDetail(raw)), statusCode = code)
+            }
+            val json = JSONObject(readAll(conn.inputStream))
+            val choice = json.optJSONArray("choices")?.optJSONObject(0)
+                ?: return AxlTurn(false, "The API returned no choices.")
+            val msg = choice.optJSONObject("message")
+                ?: return AxlTurn(false, "The API returned no message.")
+            val text = textOf(msg).trim()
+            val calls = ArrayList<AxlToolCall>()
+            val tcs = msg.optJSONArray("tool_calls")
+            if (tcs != null) {
+                for (i in 0 until tcs.length()) {
+                    val tc = tcs.optJSONObject(i) ?: continue
+                    val fn = tc.optJSONObject("function") ?: continue
+                    val name = fn.optString("name", "")
+                    if (name.isEmpty()) {
+                        continue
+                    }
+                    val argValue = fn.opt("arguments")
+                    val args = when (argValue) {
+                        null -> "{}"
+                        is String -> argValue
+                        else -> argValue.toString()
+                    }
+                    val id = tc.optString("id", "").ifEmpty { "call_$i" }
+                    calls.add(AxlToolCall(id, name, args))
+                }
+            }
+            if (text.isEmpty() && calls.isEmpty()) {
+                return AxlTurn(false, "The API returned an empty reply.")
+            }
+            return AxlTurn(true, text, calls)
+        } catch (e: Exception) {
+            if (cancelled) {
+                return AxlTurn(false, "", cancelled = true)
+            }
+            val ne = networkError(e)
+            return AxlTurn(false, ne.text, retryable = ne.retryable)
         } finally {
             activeConn = null
             conn?.disconnect()

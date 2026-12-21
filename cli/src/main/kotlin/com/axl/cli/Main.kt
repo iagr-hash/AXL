@@ -9,7 +9,7 @@ import java.util.Properties
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
-private const val VERSION = "1.9"
+private const val VERSION = "2.0"
 private const val SYSTEM_PROMPT = "You are a helpful assistant. Give short, clear answers."
 private const val MAX_MESSAGES = 20
 private const val DEFAULT_SESSION = "default"
@@ -19,11 +19,13 @@ private class Options {
     var key: String? = null
     var baseUrl: String? = null
     var session: String? = null
+    var maxTasks: Int = 6
+    var maxSteps: Int = 12
     val rest = ArrayList<String>()
 }
 
 // Shared with the Ctrl+C hook. The hook cancels the active request and saves the chat.
-private object RunState {
+internal object RunState {
     val activeClient = AtomicReference<AxlClient?>()
 
     @Volatile
@@ -51,6 +53,8 @@ fun main(args: Array<String>) {
             "-k", "--key" -> if (i + 1 < args.size) opts.key = args[++i]
             "--base-url" -> if (i + 1 < args.size) opts.baseUrl = args[++i]
             "-s", "--session" -> if (i + 1 < args.size) opts.session = args[++i]
+            "--max-tasks" -> if (i + 1 < args.size) args[++i].toIntOrNull()?.let { opts.maxTasks = it.coerceIn(1, 20) }
+            "--steps" -> if (i + 1 < args.size) args[++i].toIntOrNull()?.let { opts.maxSteps = it.coerceIn(1, 50) }
             else -> if (command.isEmpty() && !a.startsWith("-")) command = a else opts.rest.add(a)
         }
         i++
@@ -127,6 +131,46 @@ fun main(args: Array<String>) {
             }
             val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
             runOnce(prompt, key, model, baseUrl)
+        }
+        "harness", "agent" -> {
+            val task = opts.rest.joinToString(" ").trim().ifEmpty { pipedPrompt() ?: "" }
+            if (task.isEmpty()) {
+                println("Usage: axl harness \"your task\"")
+                exitProcess(1)
+            }
+            val key = apiKeyOf(opts, config)
+            if (key.isEmpty()) {
+                missingKey()
+                return
+            }
+            val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
+            val cfg = AgentConfig(key, model, baseUrl, File(System.getProperty("user.dir")), opts.maxSteps)
+            val outcome = AgentHarness(cfg).run(task)
+            if (outcome.cancelled) {
+                exitProcess(130)
+            }
+            println()
+            if (outcome.ok) {
+                println(outcome.summary)
+            } else {
+                println(outcome.summary)
+                exitProcess(1)
+            }
+        }
+        "boss" -> {
+            val goal = opts.rest.joinToString(" ").trim().ifEmpty { pipedPrompt() ?: "" }
+            if (goal.isEmpty()) {
+                println("Usage: axl boss \"your goal\"")
+                exitProcess(1)
+            }
+            val key = apiKeyOf(opts, config)
+            if (key.isEmpty()) {
+                missingKey()
+                return
+            }
+            val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
+            val cfg = AgentConfig(key, model, baseUrl, File(System.getProperty("user.dir")), opts.maxSteps)
+            exitProcess(runBoss(cfg, goal, opts.maxTasks))
         }
         "completion" -> {
             val shell = opts.rest.firstOrNull()?.lowercase()
@@ -469,6 +513,8 @@ private fun printHelp() {
           axl models                List model IDs from NVIDIA
           axl test                  Check the key and the selected model
           axl auth <api-key>        Save the NVIDIA API key on this machine
+          axl harness "task"        Run one agent with tools (files and shell commands)
+          axl boss "goal"           Boss plans tasks and runs one agent for each task
           axl completion [bash|zsh] Print the shell completion script
           axl help                  Show this help
           axl version               Show the version
@@ -478,6 +524,8 @@ private fun printHelp() {
           -k, --key <key>           Use this API key for this run
           -s, --session <name>      Use a saved chat session (default: default)
           --base-url <url>          Use another API base URL
+          --max-tasks <n>           Max tasks for axl boss (default: 6)
+          --steps <n>               Max steps for one agent (default: 12)
 
         The key is read from --key, then NVIDIA_API_KEY, then the config file.
         Chat sessions are saved in ~/.config/axl/sessions and resume on the next start.
