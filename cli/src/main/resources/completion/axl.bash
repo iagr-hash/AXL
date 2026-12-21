@@ -36,7 +36,17 @@ _axl_complete() {
         return 0
     fi
 
-    if [[ $COMP_CWORD -eq 1 ]]; then
+    # Complete the command when no command word has been typed yet.
+    # Options with a value take the next word as their value.
+    local -i i=1
+    while (( i < COMP_CWORD )); do
+        case "${COMP_WORDS[i]}" in
+            -m|--model|-k|--key|-s|--session|--base-url) (( i += 2 )) ;;
+            -*) (( i += 1 )) ;;
+            *) break ;;
+        esac
+    done
+    if (( COMP_CWORD == i )); then
         COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
         return 0
     fi

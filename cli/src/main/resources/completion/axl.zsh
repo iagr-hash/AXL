@@ -32,7 +32,17 @@ _axl() {
         compadd -- -h --help -v --version -m --model -k --key -s --session --base-url
         return
     fi
-    if (( CURRENT == 2 )); then
+    # Complete the command when no command word has been typed yet.
+    # Options with a value take the next word as their value.
+    local -i i=2
+    while (( i < CURRENT )); do
+        case "${words[i]}" in
+            -m|--model|-k|--key|-s|--session|--base-url) (( i += 2 )) ;;
+            -*) (( i += 1 )) ;;
+            *) break ;;
+        esac
+    done
+    if (( CURRENT <= i )); then
         local -a commands
         commands=(
             'chat:Start an interactive chat'
