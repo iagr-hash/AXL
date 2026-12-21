@@ -16,20 +16,26 @@ Download `dist/AXL.apk` from this repository and open it on your Android phone (
 
 ## CLI
 
-Requirements: JDK 17.
+Requirements: JDK 17 or newer.
+
+Install `axl` so it opens the AXL AGL terminal UI from any terminal:
 
 ```bash
 ./gradlew :cli:installDist
-cli/build/install/axl/bin/axl auth nvapi-your-key
-cli/build/install/axl/bin/axl
+sh install.sh                 # Linux and macOS: installs to ~/.local/share/axl, adds ~/.local/bin to PATH
+./install-cli.ps1             # Windows: installs to %LOCALAPPDATA%\AXL, adds it to PATH
+axl auth nvapi-your-key
+axl
 ```
+
+`install.sh` also works with `curl -fsSL <url> | sh` when the script sits next to `dist/axl-cli.zip`, or pass the archive path: `sh install.sh /path/to/axl-cli.zip`. It checks that Java 17 or newer is present and tells you what to install when it is missing.
 
 The key is also read from the `NVIDIA_API_KEY` environment variable or the `--key` flag. The config file is `~/.config/axl/config.properties` and only the owner can read it.
 
 Commands:
 
 ```text
-axl [chat]                Start an interactive chat
+axl [chat]                Start the AXL AGL terminal UI (interactive chat)
 echo "prompt" | axl       Send a piped prompt and print the reply
 axl run "prompt"          Send one prompt and print the reply
 axl models                List model IDs from NVIDIA
@@ -47,7 +53,42 @@ Sessions: the interactive chat saves its history in `~/.config/axl/sessions/<nam
 
 Stop a reply: press Ctrl+C while the reply is streaming. The CLI stops the request and saves the partial reply in the session.
 
-Inside the interactive chat: `/model [id]`, `/models`, `/new`, `/help`, `/exit`.
+Inside the interactive chat (the AXL AGL terminal UI):
+
+```text
+/model [id]              Show the model, or switch to another model
+/models [n|id]           List models, or pick one by number or ID
+/new [name]              Start a new chat (optionally in a new session)
+/sessions                List saved chats
+/sessions load <name>    Save the current chat, then load another session
+/sessions save <name>    Save the current chat as a named session
+/sessions delete <name>  Delete a saved session
+/skills                  List skills
+/skills add <name> <text> Save a skill (added to the system prompt)
+/skills show <name>      Show one skill; /skills remove <name> deletes it
+/agents                  Show AGENTS.md for the current folder
+/agents add <rule>       Add a rule to AGENTS.md; /agents clear empties it
+/identity                Show the assistant identity
+/identity set <text>     Save the identity; /identity add <text> | clear
+/boss <goal>             Boss plans tasks and runs one agent for each task
+/harness <task>          Run one agent with tools in the current folder
+/provider                List providers and the active one
+/provider add <name> <base-url>  Add a provider (asks for the API key, hidden)
+/provider use <name>     Switch the active provider
+/provider key <name>     Change a provider key (hidden input)
+/provider model <name> <id>  Set the default model for a provider
+/provider models         List models of the active provider
+/provider remove <name>  Delete a provider
+/ui                      Show the banner and prompt label
+/ui banner <text>        Change the startup banner
+/ui prompt <text>        Change the prompt label; /ui reset restores defaults
+/help                    Show this help
+/exit                    Quit
+```
+
+The `/magic` command is not available. AXL does not override model refusals, access limits or rate limits.
+
+Skills are saved in `~/.config/axl/skills/<name>.md`, the identity in `~/.config/axl/identity.md`, and providers in `~/.config/axl/providers.properties` (owner-only access). Providers are named OpenAI-compatible endpoints, so any vendor with a compatible `/chat/completions` and `/models` API can be added.
 
 ### Agents: harness and boss
 
@@ -115,6 +156,6 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. A copy is in 
 
 ## Notes
 
-- The default model is `nvidia/nemotron-3.5-lightning-30b-a3b`. You can change it in the app or with `/model` in the CLI.
+- The default model is `nvidia/nemotron-3.5-lightning-30b-a3b`. You can change it in the app or with `/model` in the CLI. The CLI starts with the banner AXL AGL CLI 2.1.
 - The API endpoint is `https://integrate.api.nvidia.com/v1`.
 - If a request fails because of the network, the app keeps your message and shows a Retry button. The Stop button keeps the partial reply.
