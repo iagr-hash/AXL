@@ -2,19 +2,17 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#05080D"
+    android:background="#F7F7F8"
     android:fitsSystemWindows="true">
-
-    <com.example.nvidiachat.SciFiBackgroundView
-        android:id="@+id/scifiBg"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp">
 
         <!-- Header -->
         <LinearLayout
@@ -29,31 +27,26 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <com.example.nvidiachat.MetalTextView
+                <TextView
                     android:id="@+id/titleView"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:tag="teal"
-                    android:letterSpacing="0.06"
-                    android:shadowColor="#6600E5CC"
-                    android:shadowDx="0"
-                    android:shadowDy="0"
-                    android:shadowRadius="14"
                     android:text="AXL"
-                    android:textColor="#B9E6DE"
-                    android:textSize="24sp"
+                    android:textColor="#202124"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
 
-                <com.example.nvidiachat.MetalTextView
+                <TextView
+                    android:id="@+id/modelValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:tag="steel"
-                    android:letterSpacing="0.18"
-                    android:text="NEURAL CONSOLE"
-                    android:textColor="#9DBDB8"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxWidth="220dp"
+                    android:singleLine="true"
+                    android:text="NVIDIA assistant"
+                    android:textColor="#737780"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -71,7 +64,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="●"
-                    android:textColor="#4BDFCE"
+                    android:textColor="#438A71"
                     android:textSize="10sp" />
 
                 <TextView
@@ -80,130 +73,85 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
                     android:letterSpacing="0.08"
-                    android:text="LOCAL"
-                    android:textColor="#9FE6DC"
+                    android:text="READY"
+                    android:textColor="#366F5D"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <com.example.nvidiachat.BeamView
-            android:id="@+id/beamView"
-            android:layout_width="match_parent"
-            android:layout_height="5dp"
-            android:layout_marginTop="6dp" />
-
-        <!-- Dashboard tiles -->
+        <!-- Chat actions -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:baselineAligned="false"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <Button
+                android:id="@+id/modelsButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/tile_bg"
-                android:orientation="vertical"
-                android:padding="8dp">
+                android:background="@drawable/btn_violet"
+                android:minWidth="0dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:stateListAnimator="@null"
+                android:text="Model"
+                android:textColor="#34363B"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
-                <com.example.nvidiachat.MetalTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:tag="steel"
-                    android:letterSpacing="0.14"
-                    android:text="LINK"
-                    android:textColor="#9DBDB8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:singleLine="true"
-                    android:text="NVIDIA API"
-                    android:textColor="#BFE3DD"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
+            <Button
+                android:id="@+id/newChatButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/tile_bg"
-                android:orientation="vertical"
-                android:padding="8dp">
+                android:layout_marginStart="8dp"
+                android:background="@drawable/btn_violet"
+                android:minWidth="0dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:stateListAnimator="@null"
+                android:text="New chat"
+                android:textColor="#34363B"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
-                <com.example.nvidiachat.MetalTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:tag="steel"
-                    android:letterSpacing="0.14"
-                    android:text="MODEL"
-                    android:textColor="#9DBDB8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/modelValue"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="—"
-                    android:textColor="#BFE3DD"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
+            <Button
+                android:id="@+id/settingsButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/tile_bg"
-                android:orientation="vertical"
-                android:padding="8dp">
-
-                <com.example.nvidiachat.MetalTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:tag="steel"
-                    android:letterSpacing="0.14"
-                    android:text="API KEY"
-                    android:textColor="#9DBDB8"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/keyValue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:singleLine="true"
-                    android:text="NOT SET"
-                    android:textColor="#C7A8EC"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                android:layout_marginStart="8dp"
+                android:background="@drawable/btn_violet"
+                android:minWidth="0dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:stateListAnimator="@null"
+                android:text="Settings"
+                android:textColor="#34363B"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Settings card -->
         <LinearLayout
+            android:id="@+id/settingsPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:background="@drawable/card_bg"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Connection"
+                android:textColor="#202124"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -222,8 +170,8 @@
                     android:inputType="textPassword"
                     android:padding="10dp"
                     android:singleLine="true"
-                    android:textColor="#E8FFFB"
-                    android:textColorHint="#5F8E8A"
+                    android:textColor="#202124"
+                    android:textColorHint="#858992"
                     android:textSize="14sp" />
 
                 <Button
@@ -237,24 +185,10 @@
                     android:paddingEnd="12dp"
                     android:stateListAnimator="@null"
                     android:text="Save"
-                    android:textColor="#04110F"
+                    android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/newChatButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/btn_violet"
-                    android:minWidth="0dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:stateListAnimator="@null"
-                    android:text="New"
-                    android:textColor="#12041F"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
@@ -275,25 +209,20 @@
                     android:inputType="textNoSuggestions"
                     android:padding="10dp"
                     android:singleLine="true"
-                    android:textColor="#E8FFFB"
-                    android:textColorHint="#5F8E8A"
+                    android:textColor="#202124"
+                    android:textColorHint="#858992"
                     android:textSize="14sp" />
 
-                <Button
-                    android:id="@+id/modelsButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/btn_violet"
-                    android:minWidth="0dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:stateListAnimator="@null"
-                    android:text="Models"
-                    android:textColor="#12041F"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/keyValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="API key not set"
+                android:textColor="#737780"
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/testKeyButton"
@@ -306,19 +235,21 @@
                 android:paddingEnd="12dp"
                 android:stateListAnimator="@null"
                 android:text="Test key"
-                android:textColor="#04110F"
+                android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Task pipeline card -->
         <LinearLayout
+            android:id="@+id/pipelineCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/card_bg"
+            android:background="@drawable/tile_bg"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="8dp"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -326,15 +257,13 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <com.example.nvidiachat.MetalTextView
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:tag="steel"
-                    android:letterSpacing="0.16"
-                    android:text="TASK PIPELINE"
-                    android:textColor="#9DBDB8"
-                    android:textSize="10sp"
+                    android:text="Working"
+                    android:textColor="#34363B"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -342,8 +271,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.12"
-                    android:text="STANDBY"
-                    android:textColor="#7FB6AF"
+                    android:text="PREPARING"
+                    android:textColor="#737780"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -387,14 +316,14 @@
                 android:layout_weight="1"
                 android:background="@drawable/input_bg"
                 android:gravity="top"
-                android:hint="Message"
+                android:hint="Ask anything"
                 android:importantForAutofill="no"
                 android:inputType="textMultiLine|textCapSentences"
                 android:maxLines="4"
                 android:minHeight="48dp"
                 android:padding="10dp"
-                android:textColor="#E8FFFB"
-                android:textColorHint="#5F8E8A"
+                android:textColor="#202124"
+                android:textColorHint="#858992"
                 android:textSize="15sp" />
 
             <Button
@@ -408,7 +337,7 @@
                 android:paddingEnd="14dp"
                 android:stateListAnimator="@null"
                 android:text="Send"
-                android:textColor="#04110F"
+                android:textColor="#FFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 

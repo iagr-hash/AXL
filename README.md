@@ -6,23 +6,32 @@ AXL is a small chat client for the NVIDIA API. The repository has three parts th
 | --- | --- | --- |
 | SDK | `sdk/` | Kotlin library that talks to the NVIDIA chat API. Works on the JVM and on Android. |
 | CLI | `cli/` | Terminal chat tool `axl`, in the spirit of OpenCode: interactive chat, one-shot `run`, slash commands. |
-| APK | `app/` | Android app with a neon dashboard, streaming replies, Stop and Retry. |
+| APK | `app/` | Android chat app with a clean, chat-first interface, streaming replies, Stop and Retry. |
 
 No API key is stored in the repository or in the APK. You enter the key in the app, or save it on your machine for the CLI.
 
 ## Get the APK
 
-Download `dist/AXL.apk` from this repository and open it on your Android phone (7.0 or newer). If an older AXL is installed, the new APK updates over it.
+Build the current app source with `./gradlew :app:assembleDebug`, then install `app/build/outputs/apk/debug/app-debug.apk` on your Android phone (7.0 or newer). The APK uses the NVIDIA API key you enter in Settings.
 
 ## CLI
 
 Requirements: JDK 17.
 
+To make `axl` available from new terminals:
+
 ```bash
-./gradlew :cli:installDist
-cli/build/install/axl/bin/axl auth nvapi-your-key
-cli/build/install/axl/bin/axl
+./install-cli.sh
 ```
+
+On Windows, run `.\install-cli.ps1` in PowerShell. Both installers put AXL on your user PATH; open a new terminal, then run:
+
+```bash
+axl auth nvapi-your-key
+axl
+```
+
+Typing `axl` starts the interactive chat. To build the CLI distribution from source instead, run `./gradlew :cli:installDist`; its launcher is written to `cli/build/install/axl/bin/axl`.
 
 The key is also read from the `NVIDIA_API_KEY` environment variable or the `--key` flag. The config file is `~/.config/axl/config.properties` and only the owner can read it.
 

@@ -36,11 +36,13 @@ class MainActivity : Activity() {
     private lateinit var stopButton: Button
     private lateinit var pipelineView: PipelineView
     private lateinit var pipelineStatus: TextView
+    private lateinit var pipelineCard: View
     private lateinit var modelValue: TextView
     private lateinit var keyValue: TextView
     private lateinit var connStatus: TextView
     private lateinit var chatContainer: LinearLayout
     private lateinit var chatScroll: ScrollView
+    private lateinit var settingsPanel: View
     private var streamBubble: TextView? = null
     private var errorView: View? = null
 
@@ -72,8 +74,9 @@ class MainActivity : Activity() {
             return@Runnable
         }
         pipelineView.resetIdle()
-        pipelineStatus.text = "STANDBY"
-        pipelineStatus.setTextColor(0xFF7FB6AF.toInt())
+        pipelineStatus.text = "READY"
+        pipelineStatus.setTextColor(0xFF737780.toInt())
+        pipelineCard.visibility = View.GONE
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,19 +97,19 @@ class MainActivity : Activity() {
         pipelineView = findViewById(R.id.pipelineView)
         pipelineView.setStages(STAGES)
         pipelineStatus = findViewById(R.id.pipelineStatus)
+        pipelineCard = findViewById(R.id.pipelineCard)
         modelValue = findViewById(R.id.modelValue)
         keyValue = findViewById(R.id.keyValue)
         connStatus = findViewById(R.id.connStatus)
         chatContainer = findViewById(R.id.chatContainer)
-        val titleView = findViewById<View>(R.id.titleView)
-        if (titleView is MetalTextView) {
-            titleView.startShimmer()
-        }
+        settingsPanel = findViewById(R.id.settingsPanel)
         chatScroll = findViewById(R.id.chatScroll)
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         apiKeyInput.setText(prefs.getString(KEY_API, ""))
         modelInput.setText(prefs.getString(KEY_MODEL, DEFAULT_MODEL))
+        settingsPanel.visibility =
+            if (apiKeyInput.text.toString().isBlank()) View.VISIBLE else View.GONE
 
         val dashWatcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
@@ -135,6 +138,7 @@ class MainActivity : Activity() {
         val saveButton = findViewById<Button>(R.id.saveButton)
         saveButton.setOnClickListener {
             saveSettings()
+            settingsPanel.visibility = View.GONE
             Toast.makeText(this, "Settings saved on this phone.", Toast.LENGTH_SHORT).show()
         }
 
@@ -143,6 +147,11 @@ class MainActivity : Activity() {
 
         val newChatButton = findViewById<Button>(R.id.newChatButton)
         newChatButton.setOnClickListener { startNewChat() }
+
+        val settingsButton = findViewById<Button>(R.id.settingsButton)
+        settingsButton.setOnClickListener {
+            settingsPanel.visibility = if (settingsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
 
         val modelsButton = findViewById<Button>(R.id.modelsButton)
         modelsButton.setOnClickListener { showModelPicker() }
@@ -180,6 +189,7 @@ class MainActivity : Activity() {
     private fun testKey(button: Button) {
         val apiKey = apiKeyInput.text.toString().trim()
         if (TextUtils.isEmpty(apiKey)) {
+            settingsPanel.visibility = View.VISIBLE
             Toast.makeText(this, "Enter your NVIDIA API key first.", Toast.LENGTH_SHORT).show()
             apiKeyInput.requestFocus()
             return
@@ -193,7 +203,7 @@ class MainActivity : Activity() {
         testing = true
         button.isEnabled = false
         connStatus.text = "TESTING"
-        connStatus.setTextColor(0xFF9FE6DC.toInt())
+        connStatus.setTextColor(0xFF366F5D.toInt())
         val key = apiKey
         val modelId = model
         executor.execute {
@@ -206,13 +216,13 @@ class MainActivity : Activity() {
                 button.isEnabled = true
                 if (result.ok) {
                     connStatus.text = "KEY OK"
-                    connStatus.setTextColor(0xFF9FE6DC.toInt())
+                    connStatus.setTextColor(0xFF366F5D.toInt())
                 } else if (result.text.startsWith("Bad API key")) {
                     connStatus.text = "KEY BAD"
-                    connStatus.setTextColor(0xFFD996A2.toInt())
+                    connStatus.setTextColor(0xFFB42318.toInt())
                 } else {
                     connStatus.text = "CHECK"
-                    connStatus.setTextColor(0xFFD996A2.toInt())
+                    connStatus.setTextColor(0xFFB42318.toInt())
                 }
                 Toast.makeText(this@MainActivity, result.text, Toast.LENGTH_LONG).show()
             }
@@ -223,8 +233,8 @@ class MainActivity : Activity() {
         val model = modelInput.text.toString().trim()
         modelValue.text = if (TextUtils.isEmpty(model)) "\u2014" else model
         val hasKey = !TextUtils.isEmpty(apiKeyInput.text.toString().trim())
-        keyValue.text = if (hasKey) "SET" else "NOT SET"
-        keyValue.setTextColor(if (hasKey) 0xFF9FE6DC.toInt() else 0xFFC7A8EC.toInt())
+        keyValue.text = if (hasKey) "API key saved on this device" else "API key not set"
+        keyValue.setTextColor(if (hasKey) 0xFF366F5D.toInt() else 0xFF737780.toInt())
     }
 
     private fun loadSavedChat() {
@@ -237,7 +247,7 @@ class MainActivity : Activity() {
             }
         }
         if (saved == null || saved.length() == 0) {
-            addBubble("Hello. Enter your NVIDIA API key above, then send a message.", false)
+            addBubble("Hi, I'm AXL. What would you like to work on?", false)
             return
         }
         val start = Math.max(0, saved.length() - MAX_HISTORY)
@@ -259,7 +269,7 @@ class MainActivity : Activity() {
             }
         }
         if (history.length() == 1) {
-            addBubble("Hello. Enter your NVIDIA API key above, then send a message.", false)
+            addBubble("Hi, I'm AXL. What would you like to work on?", false)
         }
         trimHistory()
     }
@@ -301,6 +311,7 @@ class MainActivity : Activity() {
         }
         val apiKey = apiKeyInput.text.toString().trim()
         if (TextUtils.isEmpty(apiKey)) {
+            settingsPanel.visibility = View.VISIBLE
             Toast.makeText(this, "Enter your NVIDIA API key first.", Toast.LENGTH_SHORT).show()
             apiKeyInput.requestFocus()
             return
@@ -342,6 +353,7 @@ class MainActivity : Activity() {
         }
         val apiKey = apiKeyInput.text.toString().trim()
         if (TextUtils.isEmpty(apiKey)) {
+            settingsPanel.visibility = View.VISIBLE
             Toast.makeText(this, "Enter your NVIDIA API key first.", Toast.LENGTH_SHORT).show()
             apiKeyInput.requestFocus()
             return
@@ -370,9 +382,10 @@ class MainActivity : Activity() {
         stopButton.visibility = View.VISIBLE
         stageIndex = 0
         pipelineView.startPipeline()
+        pipelineCard.visibility = View.VISIBLE
         mainHandler.removeCallbacks(idleReset)
         pipelineStatus.text = "RUNNING"
-        pipelineStatus.setTextColor(0xFF9FE6DC.toInt())
+        pipelineStatus.setTextColor(0xFF366F5D.toInt())
         connStatus.text = "BUSY"
         mainHandler.removeCallbacks(thinkingTicker)
         mainHandler.post(thinkingTicker)
@@ -413,19 +426,19 @@ class MainActivity : Activity() {
         sendButton.isEnabled = true
         stopButton.visibility = View.GONE
         mainHandler.removeCallbacks(thinkingTicker)
-        connStatus.text = "LOCAL"
+        connStatus.text = "READY"
         if (wasStopped) {
             pipelineView.resetIdle()
             pipelineStatus.text = "STOPPED"
-            pipelineStatus.setTextColor(0xFFC7A8EC.toInt())
+            pipelineStatus.setTextColor(0xFF6B4E8F.toInt())
         } else if (result.ok) {
             pipelineView.finishPipeline()
             pipelineStatus.text = "COMPLETE"
-            pipelineStatus.setTextColor(0xFF9FE6DC.toInt())
+            pipelineStatus.setTextColor(0xFF366F5D.toInt())
         } else {
             pipelineView.failPipeline()
             pipelineStatus.text = "ERROR"
-            pipelineStatus.setTextColor(0xFFD996A2.toInt())
+            pipelineStatus.setTextColor(0xFFB42318.toInt())
         }
 
         if (result.ok) {
@@ -492,12 +505,10 @@ class MainActivity : Activity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
 
-        val tv = MetalTextView(this)
-        tv.setPalette(MetalTextView.PALETTE_TEAL)
-        tv.setTextSize(16f)
+        val tv = TextView(this)
+        tv.setTextSize(15f)
         tv.text = text
-        tv.setTextColor(0xFF2BFFE6.toInt())
-        tv.setShadowLayer(8f, 0f, 0f, 0x6600E5CC)
+        tv.setTextColor(0xFFB42318.toInt())
         tv.setPadding(28, 20, 28, 20)
         tv.setBackgroundResource(R.drawable.assistant_bubble)
         tv.maxWidth = (resources.displayMetrics.widthPixels * 0.82f).toInt()
@@ -505,9 +516,9 @@ class MainActivity : Activity() {
 
         if (retryable) {
             val btn = Button(this)
-            btn.text = "Reîncearcă"
+            btn.text = "Retry"
             btn.textSize = 13f
-            btn.setTextColor(0xFF12041F.toInt())
+            btn.setTextColor(0xFF34363B.toInt())
             btn.setBackgroundResource(R.drawable.btn_violet)
             btn.setPadding((density * 14).toInt(), (density * 6).toInt(), (density * 14).toInt(), (density * 6).toInt())
             btn.minWidth = 0
@@ -541,16 +552,10 @@ class MainActivity : Activity() {
     }
 
     private fun addBubble(text: String, isUser: Boolean): TextView {
-        val tv = MetalTextView(this)
-        tv.setPalette(if (isUser) MetalTextView.PALETTE_VIOLET else MetalTextView.PALETTE_TEAL)
-        // Set the size before the text, so the gradient fits the final letter width.
+        val tv = TextView(this)
         tv.setTextSize(16f)
         tv.text = text
-        tv.setTextColor(if (isUser) 0xFFE9D8FF.toInt() else 0xFF2BFFE6.toInt())
-        tv.setShadowLayer(
-            if (isUser) 6f else 8f, 0f, 0f,
-            if (isUser) 0x66B36BFF else 0x6600E5CC
-        )
+        tv.setTextColor(0xFF202124.toInt())
         tv.setPadding(28, 20, 28, 20)
         tv.setBackgroundResource(if (isUser) R.drawable.user_bubble else R.drawable.assistant_bubble)
         if (isUser) {

@@ -2,11 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#05080D">
-
-    <com.example.nvidiachat.SciFiBackgroundView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+    android:background="#F7F7F8">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,41 +11,23 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <com.example.nvidiachat.MetalTextView
+        <TextView
             android:id="@+id/splashTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:tag="teal"
-            android:letterSpacing="0.12"
-            android:shadowColor="#6600E5CC"
-            android:shadowDx="0"
-            android:shadowDy="0"
-            android:shadowRadius="20"
             android:text="AXL"
-            android:textColor="#B9E6DE"
-            android:textSize="46sp"
+            android:textColor="#202124"
+            android:textSize="44sp"
             android:textStyle="bold" />
 
-        <com.example.nvidiachat.BeamView
-            android:id="@+id/splashBeam"
-            android:layout_width="180dp"
-            android:layout_height="8dp"
-            android:layout_marginTop="10dp" />
-
-        <com.example.nvidiachat.MetalTextView
+        <TextView
             android:id="@+id/splashSub"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:tag="violet"
-            android:letterSpacing="0.16"
-            android:shadowColor="#66B36BFF"
-            android:shadowDx="0"
-            android:shadowDy="0"
-            android:shadowRadius="12"
-            android:text="NEURAL CONSOLE"
-            android:textColor="#CDB8EC"
-            android:textSize="14sp"
+            android:text="AI ASSISTANT"
+            android:textColor="#737780"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 </FrameLayout>
