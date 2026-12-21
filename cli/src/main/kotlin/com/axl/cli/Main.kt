@@ -9,7 +9,7 @@ import java.util.Properties
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
-private const val VERSION = "1.8"
+private const val VERSION = "1.9"
 private const val SYSTEM_PROMPT = "You are a helpful assistant. Give short, clear answers."
 private const val MAX_MESSAGES = 20
 private const val DEFAULT_SESSION = "default"
@@ -93,6 +93,7 @@ fun main(args: Array<String>) {
                 println("Error: " + res.error)
                 exitProcess(1)
             }
+            saveModelsCache(res.models)
             for (m in res.models) {
                 println(m)
             }
@@ -126,6 +127,42 @@ fun main(args: Array<String>) {
             }
             val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
             runOnce(prompt, key, model, baseUrl)
+        }
+        "completion" -> {
+            val shell = opts.rest.firstOrNull()?.lowercase()
+                ?: if ((System.getenv("SHELL") ?: "").contains("zsh")) "zsh" else "bash"
+            if (shell != "bash" && shell != "zsh") {
+                println("Usage: axl completion [bash|zsh]")
+                exitProcess(1)
+            }
+            val script = completionScript(shell)
+            if (script == null) {
+                println("Could not load the completion script for $shell.")
+                exitProcess(1)
+            }
+            print(script)
+        }
+        // Hidden helper commands for the bash and zsh completion scripts.
+        "__models" -> {
+            val f = modelsCacheFile()
+            if (f.exists()) {
+                f.forEachLine { line ->
+                    val id = line.trim()
+                    if (id.isNotEmpty()) {
+                        println(id)
+                    }
+                }
+            }
+        }
+        "__sessions" -> {
+            val dir = File(configFile().parentFile, "sessions")
+            val names = dir.listFiles { f -> f.isFile && f.name.endsWith(".json") }
+                ?.map { it.name.removeSuffix(".json") }
+                ?.sorted()
+                ?: emptyList()
+            for (n in names) {
+                println(n)
+            }
         }
         "chat", "" -> {
             val piped = pipedPrompt()
@@ -244,6 +281,7 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
             if (!res.ok) {
                 println("Error: " + res.error)
             } else {
+                saveModelsCache(res.models)
                 for (m in res.models) {
                     println(m)
                 }
@@ -308,6 +346,24 @@ private fun apiKeyOf(opts: Options, config: Properties): String {
 }
 
 private fun configFile(): File = File(System.getProperty("user.home"), ".config/axl/config.properties")
+
+private fun modelsCacheFile(): File = File(configFile().parentFile, "models.txt")
+
+// Saves the model IDs so that shell completion works without a network call.
+private fun saveModelsCache(models: List<String>) {
+    try {
+        val f = modelsCacheFile()
+        f.parentFile?.mkdirs()
+        f.writeText(models.joinToString("\n") + "\n")
+        restrict(f)
+    } catch (_: Exception) {
+    }
+}
+
+private fun completionScript(shell: String): String? {
+    val name = "/completion/axl.$shell"
+    return Options::class.java.getResourceAsStream(name)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+}
 
 private fun sessionFile(name: String): File {
     val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { DEFAULT_SESSION }
@@ -413,6 +469,7 @@ private fun printHelp() {
           axl models                List model IDs from NVIDIA
           axl test                  Check the key and the selected model
           axl auth <api-key>        Save the NVIDIA API key on this machine
+          axl completion [bash|zsh] Print the shell completion script
           axl help                  Show this help
           axl version               Show the version
 

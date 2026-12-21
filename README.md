@@ -47,6 +47,37 @@ Stop a reply: press Ctrl+C while the reply is streaming. The CLI stops the reque
 
 Inside the interactive chat: `/model [id]`, `/models`, `/new`, `/help`, `/exit`.
 
+### Shell completion (bash and zsh)
+
+The CLI completes commands, options, shell names, saved sessions and model IDs. Model ID completion uses the list saved by the last `axl models` command, so it works offline.
+
+Bash, current session only:
+
+```bash
+eval "$(axl completion bash)"
+```
+
+Bash, for every new shell:
+
+```bash
+axl completion bash > ~/.local/share/bash-completion/completions/axl
+```
+
+zsh, current session only:
+
+```zsh
+eval "$(axl completion zsh)"
+```
+
+zsh, for every new shell (the file name must be `_axl`):
+
+```zsh
+mkdir -p ~/.zsh/completions
+axl completion zsh > ~/.zsh/completions/_axl
+```
+
+Add `fpath=(~/.zsh/completions $fpath)` and `autoload -Uz compinit && compinit` to `~/.zshrc` if they are not there yet. Run `axl completion` without an argument to pick the script from `$SHELL`.
+
 ## SDK
 
 ```kotlin
