@@ -1,0 +1,72 @@
+# AXL
+
+AXL is a small chat client for the NVIDIA API. The repository has three parts that share one SDK:
+
+| Part | Folder | What it is |
+| --- | --- | --- |
+| SDK | `sdk/` | Kotlin library that talks to the NVIDIA chat API. Works on the JVM and on Android. |
+| CLI | `cli/` | Terminal chat tool `axl`, in the spirit of OpenCode: interactive chat, one-shot `run`, slash commands. |
+| APK | `app/` | Android app with a neon dashboard, streaming replies, Stop and Retry. |
+
+No API key is stored in the repository or in the APK. You enter the key in the app, or save it on your machine for the CLI.
+
+## Get the APK
+
+Download `dist/AXL.apk` from this repository and open it on your Android phone (7.0 or newer). If an older AXL is installed, the new APK updates over it.
+
+## CLI
+
+Requirements: JDK 17.
+
+```bash
+./gradlew :cli:installDist
+cli/build/install/axl/bin/axl auth nvapi-your-key
+cli/build/install/axl/bin/axl
+```
+
+The key is also read from the `NVIDIA_API_KEY` environment variable or the `--key` flag. The config file is `~/.config/axl/config.properties` and only the owner can read it.
+
+Commands:
+
+```text
+axl [chat]                Start an interactive chat
+axl run "prompt"          Send one prompt and print the reply
+axl models                List model IDs from NVIDIA
+axl test                  Check the key and the selected model
+axl auth <api-key>        Save the NVIDIA API key on this machine
+```
+
+Options: `-m, --model <id>`, `-k, --key <key>`, `--base-url <url>`.
+
+Inside the interactive chat: `/model [id]`, `/models`, `/new`, `/help`, `/exit`.
+
+## SDK
+
+```kotlin
+import com.axl.sdk.AxlClient
+import com.axl.sdk.AxlMessage
+
+val client = AxlClient(apiKey)
+val result = client.chat(
+    model = AxlClient.DEFAULT_MODEL,
+    messages = listOf(AxlMessage("user", "Hello")),
+    onDelta = { fullTextSoFar -> print(fullTextSoFar) }
+)
+if (!result.ok) println(result.text)
+```
+
+`AxlClient` has `chat`, `testKey`, `listModels` and `cancel`. `AxlResult` tells you if the call failed (`ok`), if the user stopped it (`cancelled`), and if a retry makes sense (`retryable`).
+
+## Build
+
+```bash
+./gradlew :sdk:build :cli:installDist :app:assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. A copy is in `dist/AXL.apk`.
+
+## Notes
+
+- The default model is `nvidia/nemotron-3.5-lightning-30b-a3b`. You can change it in the app or with `/model` in the CLI.
+- The API endpoint is `https://integrate.api.nvidia.com/v1`.
+- If a request fails because of the network, the app keeps your message and shows a Retry button. The Stop button keeps the partial reply.

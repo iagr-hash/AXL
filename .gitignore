@@ -1,0 +1,11 @@
+.gradle/
+.kotlin/
+build/
+app/build/
+sdk/build/
+cli/build/
+local.properties
+*.iml
+.idea/
+tools/
+setup-sdk.sh
