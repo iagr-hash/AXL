@@ -64,18 +64,18 @@ object CrashGuard {
     fun showError(activity: Activity, e: Throwable) {
         val root = LinearLayout(activity)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(0xFFFFFFFF.toInt())
+        root.setBackgroundColor(0xFF05080D.toInt())
         root.setPadding(32, 32, 32, 32)
 
         val title = TextView(activity)
         title.text = "AXL error"
-        title.setTextColor(0xFF111114.toInt())
+        title.setTextColor(0xFF9FE6DC.toInt())
         title.textSize = 20f
         root.addView(title)
 
         val hint = TextView(activity)
         hint.text = "Copy this text and send it to fix the app."
-        hint.setTextColor(0xFF8A8A8F.toInt())
+        hint.setTextColor(0xFF9DBDB8.toInt())
         hint.textSize = 12f
         hint.setPadding(0, 8, 0, 8)
         root.addView(hint)
@@ -84,7 +84,7 @@ object CrashGuard {
         val scroll = ScrollView(activity)
         val body = TextView(activity)
         body.text = full
-        body.setTextColor(0xFFB42318.toInt())
+        body.setTextColor(0xFFFFC9D1.toInt())
         body.textSize = 12f
         body.setTextIsSelectable(true)
         scroll.addView(body)
@@ -96,8 +96,8 @@ object CrashGuard {
         lastShown = full
         val copy = Button(activity)
         copy.text = "Copy error"
-        copy.setTextColor(0xFFFFFFFF.toInt())
-        copy.setBackgroundColor(0xFF111114.toInt())
+        copy.setTextColor(0xFF05080D.toInt())
+        copy.setBackgroundColor(0xFF9FE6DC.toInt())
         copy.setOnClickListener {
             val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             if (cm != null) {

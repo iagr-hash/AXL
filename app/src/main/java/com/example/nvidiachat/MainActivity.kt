@@ -109,6 +109,7 @@ class MainActivity : Activity() {
         brand.textSize = 20f
         brand.setTypeface(brand.typeface, Typeface.BOLD)
         brand.setTextColor(INK)
+        brand.setShadowLayer(14f, 0f, 0f, 0x6600E5CC)
         bar.addView(brand)
 
         val spacer = View(this)
@@ -116,12 +117,12 @@ class MainActivity : Activity() {
 
         modelChip = TextView(this)
         modelChip.textSize = 12f
-        modelChip.setTextColor(INK)
+        modelChip.setTextColor(0xFFBFE3DD.toInt())
         modelChip.maxLines = 1
         modelChip.ellipsize = TextUtils.TruncateAt.END
         modelChip.maxWidth = dp(150)
         modelChip.setPadding(dp(12), dp(7), dp(12), dp(7))
-        modelChip.background = roundRect(SOFT, 20)
+        modelChip.background = roundRect(SOFT, 20, LINE)
         modelChip.setOnClickListener { showModelPicker() }
         bar.addView(modelChip)
 
@@ -169,8 +170,8 @@ class MainActivity : Activity() {
         messageInput = EditText(this)
         messageInput.background = null
         messageInput.hint = "Message AXL"
-        messageInput.setHintTextColor(MUTED)
-        messageInput.setTextColor(INK)
+        messageInput.setHintTextColor(0xFF5F8E8A.toInt())
+        messageInput.setTextColor(0xFFE8FFFB.toInt())
         messageInput.textSize = 16f
         messageInput.maxLines = 5
         messageInput.minHeight = dp(44)
@@ -184,9 +185,10 @@ class MainActivity : Activity() {
         sendButton = TextView(this)
         sendButton.text = "\u2191"
         sendButton.textSize = 20f
-        sendButton.setTextColor(Color.WHITE)
+        sendButton.setTextColor(0xFF04110F.toInt())
+        sendButton.setTypeface(sendButton.typeface, Typeface.BOLD)
         sendButton.gravity = Gravity.CENTER
-        sendButton.background = oval(INK)
+        sendButton.background = oval(0xFF22D3C5.toInt())
         sendButton.contentDescription = "Send"
         sendButton.setOnClickListener { sendMessage() }
         val sendLp = LinearLayout.LayoutParams(dp(40), dp(40))
@@ -196,9 +198,9 @@ class MainActivity : Activity() {
         stopButton = TextView(this)
         stopButton.text = "\u25A0"
         stopButton.textSize = 13f
-        stopButton.setTextColor(Color.WHITE)
+        stopButton.setTextColor(0xFF12041F.toInt())
         stopButton.gravity = Gravity.CENTER
-        stopButton.background = oval(0xFFE5484D.toInt())
+        stopButton.background = oval(0xFFB36BFF.toInt())
         stopButton.contentDescription = "Stop"
         stopButton.visibility = View.GONE
         stopButton.setOnClickListener { stopReply() }
@@ -211,7 +213,7 @@ class MainActivity : Activity() {
         val foot = TextView(this)
         foot.text = "AXL can make mistakes. Check important info."
         foot.textSize = 11f
-        foot.setTextColor(MUTED)
+        foot.setTextColor(0xFF5F8E8A.toInt())
         foot.gravity = Gravity.CENTER
         val footLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         footLp.topMargin = dp(8)
@@ -231,6 +233,7 @@ class MainActivity : Activity() {
         hi.textSize = 26f
         hi.setTypeface(hi.typeface, Typeface.BOLD)
         hi.setTextColor(INK)
+        hi.setShadowLayer(16f, 0f, 0f, 0x6600E5CC)
         box.addView(hi)
 
         val sub = TextView(this)
@@ -245,8 +248,9 @@ class MainActivity : Activity() {
             val hint = TextView(this)
             hint.text = "Tap to set your NVIDIA API key"
             hint.textSize = 13f
-            hint.setTextColor(INK)
-            hint.background = roundRect(SOFT, 12, LINE)
+            hint.setTextColor(VIOLET)
+            hint.setShadowLayer(6f, 0f, 0f, 0x66B36BFF)
+            hint.background = roundRect(VIOLET_SOFT, 12, VIOLET_LINE)
             hint.setPadding(dp(14), dp(10), dp(14), dp(10))
             hint.setOnClickListener { showSettings() }
             val hintLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -268,7 +272,7 @@ class MainActivity : Activity() {
     private fun suggestion(title: String, prompt: String): View {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
-        box.background = roundRect(0xFFF6F6F9.toInt(), 16)
+        box.background = roundRect(SOFT, 16, LINE)
         box.setPadding(dp(16), dp(14), dp(16), dp(14))
         box.isClickable = true
 
@@ -276,7 +280,7 @@ class MainActivity : Activity() {
         t.text = title
         t.textSize = 15f
         t.setTypeface(t.typeface, Typeface.BOLD)
-        t.setTextColor(INK)
+        t.setTextColor(0xFFBFE3DD.toInt())
         box.addView(t)
 
         val p = TextView(this)
@@ -305,7 +309,7 @@ class MainActivity : Activity() {
         val v = TextView(this)
         v.text = symbol
         v.textSize = size
-        v.setTextColor(INK)
+        v.setTextColor(0xFF9FE6DC.toInt())
         v.gravity = Gravity.CENTER
         v.background = oval(SOFT)
         v.layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
@@ -337,6 +341,9 @@ class MainActivity : Activity() {
             dp(6).toFloat(), dp(6).toFloat()
         )
         g.setColor(color)
+        if (color == VIOLET_SOFT) {
+            g.setStroke(dp(1), VIOLET_LINE)
+        }
         return g
     }
 
@@ -386,6 +393,7 @@ class MainActivity : Activity() {
         title.textSize = 19f
         title.setTypeface(title.typeface, Typeface.BOLD)
         title.setTextColor(INK)
+        title.setShadowLayer(12f, 0f, 0f, 0x6600E5CC)
         box.addView(title)
 
         val label = TextView(this)
@@ -398,8 +406,8 @@ class MainActivity : Activity() {
 
         val keyEdit = EditText(this)
         keyEdit.hint = "nvapi-..."
-        keyEdit.setHintTextColor(MUTED)
-        keyEdit.setTextColor(INK)
+        keyEdit.setHintTextColor(0xFF5F8E8A.toInt())
+        keyEdit.setTextColor(0xFFE8FFFB.toInt())
         keyEdit.textSize = 15f
         keyEdit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         keyEdit.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
@@ -428,7 +436,7 @@ class MainActivity : Activity() {
         testBtn.text = "Test key"
         testBtn.textSize = 14f
         testBtn.setTypeface(testBtn.typeface, Typeface.BOLD)
-        testBtn.setTextColor(INK)
+        testBtn.setTextColor(0xFFBFE3DD.toInt())
         testBtn.gravity = Gravity.CENTER
         testBtn.background = roundRect(SOFT, 14, LINE)
         testBtn.setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -441,9 +449,9 @@ class MainActivity : Activity() {
         saveBtn.text = "Save"
         saveBtn.textSize = 14f
         saveBtn.setTypeface(saveBtn.typeface, Typeface.BOLD)
-        saveBtn.setTextColor(Color.WHITE)
+        saveBtn.setTextColor(0xFF04110F.toInt())
         saveBtn.gravity = Gravity.CENTER
-        saveBtn.background = roundRect(INK, 14)
+        saveBtn.background = roundRect(0xFF137E76.toInt(), 14, 0xFF57E0CF.toInt())
         saveBtn.setPadding(dp(22), dp(12), dp(22), dp(12))
         row.addView(saveBtn)
 
@@ -455,7 +463,7 @@ class MainActivity : Activity() {
             val key = keyEdit.text.toString().trim()
             if (TextUtils.isEmpty(key)) {
                 status.text = "Enter your NVIDIA API key first."
-                status.setTextColor(0xFFB42318.toInt())
+                status.setTextColor(0xFFD996A2.toInt())
                 return@setOnClickListener
             }
             status.text = "Testing..."
@@ -469,7 +477,7 @@ class MainActivity : Activity() {
                     }
                     testBtn.isEnabled = true
                     status.text = result.text
-                    status.setTextColor(if (result.ok) 0xFF067647.toInt() else 0xFFB42318.toInt())
+                    status.setTextColor(if (result.ok) 0xFF9FE6DC.toInt() else 0xFFD996A2.toInt())
                 }
             }
         }
@@ -724,8 +732,8 @@ class MainActivity : Activity() {
         val tv = TextView(this)
         tv.textSize = 14f
         tv.text = text
-        tv.setTextColor(0xFFB42318.toInt())
-        tv.setBackground(roundRect(0xFFFFF1F0.toInt(), 16))
+        tv.setTextColor(0xFFFF9AA6.toInt())
+        tv.setBackground(roundRect(0xFF2A1216.toInt(), 16, 0xFF5E2A33.toInt()))
         tv.setPadding(dp(14), dp(12), dp(14), dp(12))
         box.addView(tv)
 
@@ -734,9 +742,9 @@ class MainActivity : Activity() {
             btn.text = "Retry"
             btn.textSize = 13f
             btn.setTypeface(btn.typeface, Typeface.BOLD)
-            btn.setTextColor(Color.WHITE)
+            btn.setTextColor(0xFF12041F.toInt())
             btn.gravity = Gravity.CENTER
-            btn.background = roundRect(INK, 18)
+            btn.background = roundRect(0xFFB36BFF.toInt(), 18)
             btn.setPadding(dp(18), dp(8), dp(18), dp(8))
             btn.setOnClickListener { retry() }
             val blp = LinearLayout.LayoutParams(
@@ -773,13 +781,15 @@ class MainActivity : Activity() {
         tv.text = text
         if (isUser) {
             tv.textSize = 15f
-            tv.setTextColor(INK)
-            tv.setBackground(bubbleShape(0xFFEEF0FB.toInt()))
+            tv.setTextColor(VIOLET)
+            tv.setShadowLayer(6f, 0f, 0f, 0x66B36BFF)
+            tv.setBackground(bubbleShape(VIOLET_SOFT))
             tv.setPadding(dp(14), dp(10), dp(14), dp(10))
             tv.maxWidth = (resources.displayMetrics.widthPixels * 0.82f).toInt()
         } else {
             tv.textSize = 16f
-            tv.setTextColor(0xFF1C1C1E.toInt())
+            tv.setTextColor(INK)
+            tv.setShadowLayer(8f, 0f, 0f, 0x6600E5CC)
             tv.setLineSpacing(dp(3).toFloat(), 1f)
             tv.setTextIsSelectable(true)
             // Long-press a reply to copy the whole text.
@@ -840,10 +850,13 @@ class MainActivity : Activity() {
         private const val KEY_SAVED = "saved_history"
         private const val MAX_HISTORY = 20
 
-        private val INK = 0xFF111114.toInt()
-        private val MUTED = 0xFF8A8A8F.toInt()
-        private val SOFT = 0xFFF4F4F7.toInt()
-        private val LINE = 0xFFE5E5EA.toInt()
+        private val INK = 0xFF2BFFE6.toInt()
+        private val MUTED = 0xFF7FB6AF.toInt()
+        private val SOFT = 0xFF0C141C.toInt()
+        private val LINE = 0xFF1E4C49.toInt()
+        private val VIOLET = 0xFFE9D8FF.toInt()
+        private val VIOLET_SOFT = 0xFF151024.toInt()
+        private val VIOLET_LINE = 0xFF8F6BC9.toInt()
 
         // Chat models that answered as active on 21 Dec 2026.
         private val MODELS = arrayOf(

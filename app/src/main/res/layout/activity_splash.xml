@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="#05080D"
     android:gravity="center"
     android:orientation="vertical"
     android:padding="24dp">
@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:letterSpacing="0.04"
         android:text="AXL"
-        android:textColor="#111114"
+        android:textColor="#2BFFE6"
         android:textSize="42sp"
         android:textStyle="bold" />
 
@@ -23,6 +23,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="Your AI chat"
-        android:textColor="#8A8A8F"
+        android:textColor="#CDB8EC"
         android:textSize="15sp" />
 </LinearLayout>
