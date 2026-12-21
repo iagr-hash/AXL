@@ -4,17 +4,22 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
+import android.text.InputType
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -29,99 +34,44 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
-    private lateinit var apiKeyInput: EditText
-    private lateinit var modelInput: EditText
+    private lateinit var modelChip: TextView
     private lateinit var messageInput: EditText
-    private lateinit var sendButton: Button
-    private lateinit var stopButton: Button
-    private lateinit var pipelineView: PipelineView
-    private lateinit var pipelineStatus: TextView
-    private lateinit var modelValue: TextView
-    private lateinit var keyValue: TextView
-    private lateinit var connStatus: TextView
+    private lateinit var sendButton: TextView
+    private lateinit var stopButton: TextView
     private lateinit var chatContainer: LinearLayout
     private lateinit var chatScroll: ScrollView
+    private lateinit var welcomeView: LinearLayout
     private var streamBubble: TextView? = null
     private var errorView: View? = null
 
     private lateinit var prefs: SharedPreferences
+    private var apiKey = ""
+    private var model = DEFAULT_MODEL
     private val history = JSONArray()
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var busy = false
-    private var stageIndex = 0
-    private var testing = false
 
     @Volatile
     private var activeClient: AxlClient? = null
-
-    private val thinkingTicker = object : Runnable {
-        override fun run() {
-            if (!busy) {
-                return
-            }
-            pipelineView.setStage(stageIndex)
-            stageIndex = Math.min(stageIndex + 1, STAGES.size - 1)
-            mainHandler.postDelayed(this, STAGE_MS)
-        }
-    }
-
-    // Returns the pipeline to its calm standby look after a finished task.
-    private val idleReset = Runnable {
-        if (busy) {
-            return@Runnable
-        }
-        pipelineView.resetIdle()
-        pipelineStatus.text = "STANDBY"
-        pipelineStatus.setTextColor(0xFF7FB6AF.toInt())
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashGuard.install(applicationContext)
         try {
             setContentView(R.layout.activity_main)
+            prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            apiKey = prefs.getString(KEY_API, "") ?: ""
+            model = prefs.getString(KEY_MODEL, DEFAULT_MODEL) ?: DEFAULT_MODEL
+            if (TextUtils.isEmpty(model)) {
+                model = DEFAULT_MODEL
+            }
+            buildUi()
+            updateChip()
         } catch (t: Throwable) {
             CrashGuard.showError(this, t)
             return
         }
-
-        apiKeyInput = findViewById(R.id.apiKeyInput)
-        modelInput = findViewById(R.id.modelInput)
-        messageInput = findViewById(R.id.messageInput)
-        sendButton = findViewById(R.id.sendButton)
-        stopButton = findViewById(R.id.stopButton)
-        pipelineView = findViewById(R.id.pipelineView)
-        pipelineView.setStages(STAGES)
-        pipelineStatus = findViewById(R.id.pipelineStatus)
-        modelValue = findViewById(R.id.modelValue)
-        keyValue = findViewById(R.id.keyValue)
-        connStatus = findViewById(R.id.connStatus)
-        chatContainer = findViewById(R.id.chatContainer)
-        val titleView = findViewById<View>(R.id.titleView)
-        if (titleView is MetalTextView) {
-            titleView.startShimmer()
-        }
-        chatScroll = findViewById(R.id.chatScroll)
-
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        apiKeyInput.setText(prefs.getString(KEY_API, ""))
-        modelInput.setText(prefs.getString(KEY_MODEL, DEFAULT_MODEL))
-
-        val dashWatcher = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
-            }
-
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-            }
-
-            override fun afterTextChanged(s: Editable?) {
-                updateDashboard()
-            }
-        }
-        apiKeyInput.addTextChangedListener(dashWatcher)
-        modelInput.addTextChangedListener(dashWatcher)
-        updateDashboard()
 
         try {
             val system = JSONObject()
@@ -132,35 +82,277 @@ class MainActivity : Activity() {
         }
         loadSavedChat()
 
-        val saveButton = findViewById<Button>(R.id.saveButton)
-        saveButton.setOnClickListener {
-            saveSettings()
-            Toast.makeText(this, "Settings saved on this phone.", Toast.LENGTH_SHORT).show()
-        }
-
-        sendButton.setOnClickListener { sendMessage() }
-        stopButton.setOnClickListener { stopReply() }
-
-        val newChatButton = findViewById<Button>(R.id.newChatButton)
-        newChatButton.setOnClickListener { startNewChat() }
-
-        val modelsButton = findViewById<Button>(R.id.modelsButton)
-        modelsButton.setOnClickListener { showModelPicker() }
-
-        val testKeyButton = findViewById<Button>(R.id.testKeyButton)
-        testKeyButton.setOnClickListener {
-            if (!testing) {
-                testKey(testKeyButton)
-            }
+        if (TextUtils.isEmpty(apiKey)) {
+            mainHandler.post { showSettings() }
         }
     }
 
-    // Lets the user pick a model from the list of active chat models.
+    // ---------- Layout ----------
+
+    private fun buildUi() {
+        val root = findViewById<FrameLayout>(R.id.root)
+        val column = LinearLayout(this)
+        column.orientation = LinearLayout.VERTICAL
+        column.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+
+        // Top bar: brand, model chip, new chat, settings.
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(dp(20), dp(10), dp(8), dp(6))
+
+        val brand = TextView(this)
+        brand.text = "AXL"
+        brand.textSize = 20f
+        brand.setTypeface(brand.typeface, Typeface.BOLD)
+        brand.setTextColor(INK)
+        bar.addView(brand)
+
+        val spacer = View(this)
+        bar.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
+
+        modelChip = TextView(this)
+        modelChip.textSize = 12f
+        modelChip.setTextColor(INK)
+        modelChip.maxLines = 1
+        modelChip.ellipsize = TextUtils.TruncateAt.END
+        modelChip.maxWidth = dp(150)
+        modelChip.setPadding(dp(12), dp(7), dp(12), dp(7))
+        modelChip.background = roundRect(SOFT, 20)
+        modelChip.setOnClickListener { showModelPicker() }
+        bar.addView(modelChip)
+
+        val newChat = iconButton("\uFF0B", 22f)
+        newChat.contentDescription = "New chat"
+        newChat.setOnClickListener { startNewChat() }
+        bar.addView(newChat)
+
+        val settings = iconButton("\u2699", 18f)
+        settings.contentDescription = "Settings"
+        settings.setOnClickListener { showSettings() }
+        bar.addView(settings)
+
+        column.addView(bar)
+
+        val line = View(this)
+        line.setBackgroundColor(LINE)
+        column.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+
+        // Chat area.
+        chatScroll = ScrollView(this)
+        chatScroll.isFillViewport = true
+        chatScroll.isVerticalScrollBarEnabled = false
+        chatContainer = LinearLayout(this)
+        chatContainer.orientation = LinearLayout.VERTICAL
+        chatContainer.setPadding(dp(18), dp(4), dp(18), dp(16))
+        chatScroll.addView(
+            chatContainer,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        column.addView(chatScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        welcomeView = buildWelcome()
+
+        // Input area.
+        val inputWrap = LinearLayout(this)
+        inputWrap.orientation = LinearLayout.VERTICAL
+        inputWrap.setPadding(dp(14), dp(8), dp(14), dp(10))
+
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.HORIZONTAL
+        card.gravity = Gravity.BOTTOM
+        card.background = roundRect(SOFT, 26, LINE)
+        card.setPadding(dp(16), dp(4), dp(6), dp(4))
+
+        messageInput = EditText(this)
+        messageInput.background = null
+        messageInput.hint = "Message AXL"
+        messageInput.setHintTextColor(MUTED)
+        messageInput.setTextColor(INK)
+        messageInput.textSize = 16f
+        messageInput.maxLines = 5
+        messageInput.minHeight = dp(44)
+        messageInput.gravity = Gravity.TOP or Gravity.START
+        messageInput.inputType = InputType.TYPE_CLASS_TEXT or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        messageInput.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        messageInput.setPadding(0, dp(10), 0, dp(10))
+        card.addView(messageInput, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        sendButton = TextView(this)
+        sendButton.text = "\u2191"
+        sendButton.textSize = 20f
+        sendButton.setTextColor(Color.WHITE)
+        sendButton.gravity = Gravity.CENTER
+        sendButton.background = oval(INK)
+        sendButton.contentDescription = "Send"
+        sendButton.setOnClickListener { sendMessage() }
+        val sendLp = LinearLayout.LayoutParams(dp(40), dp(40))
+        sendLp.bottomMargin = dp(4)
+        card.addView(sendButton, sendLp)
+
+        stopButton = TextView(this)
+        stopButton.text = "\u25A0"
+        stopButton.textSize = 13f
+        stopButton.setTextColor(Color.WHITE)
+        stopButton.gravity = Gravity.CENTER
+        stopButton.background = oval(0xFFE5484D.toInt())
+        stopButton.contentDescription = "Stop"
+        stopButton.visibility = View.GONE
+        stopButton.setOnClickListener { stopReply() }
+        val stopLp = LinearLayout.LayoutParams(dp(40), dp(40))
+        stopLp.bottomMargin = dp(4)
+        card.addView(stopButton, stopLp)
+
+        inputWrap.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val foot = TextView(this)
+        foot.text = "AXL can make mistakes. Check important info."
+        foot.textSize = 11f
+        foot.setTextColor(MUTED)
+        foot.gravity = Gravity.CENTER
+        val footLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        footLp.topMargin = dp(8)
+        inputWrap.addView(foot, footLp)
+
+        column.addView(inputWrap)
+        root.addView(column)
+    }
+
+    private fun buildWelcome(): LinearLayout {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(4), dp(44), dp(4), dp(8))
+
+        val hi = TextView(this)
+        hi.text = "Hi, I'm AXL."
+        hi.textSize = 26f
+        hi.setTypeface(hi.typeface, Typeface.BOLD)
+        hi.setTextColor(INK)
+        box.addView(hi)
+
+        val sub = TextView(this)
+        sub.text = "Ask anything, or start with an idea."
+        sub.textSize = 15f
+        sub.setTextColor(MUTED)
+        val subLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        subLp.topMargin = dp(6)
+        box.addView(sub, subLp)
+
+        if (TextUtils.isEmpty(apiKey)) {
+            val hint = TextView(this)
+            hint.text = "Tap to set your NVIDIA API key"
+            hint.textSize = 13f
+            hint.setTextColor(INK)
+            hint.background = roundRect(SOFT, 12, LINE)
+            hint.setPadding(dp(14), dp(10), dp(14), dp(10))
+            hint.setOnClickListener { showSettings() }
+            val hintLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            hintLp.topMargin = dp(18)
+            box.addView(hint, hintLp)
+        }
+
+        val gap = View(this)
+        val gapLp = LinearLayout.LayoutParams(1, dp(22))
+        box.addView(gap, gapLp)
+
+        box.addView(suggestion("Explain a topic", "Explain how neural networks learn, in simple words."))
+        box.addView(suggestion("Fix my code", "Find the bug in this code and show the fix:\n"))
+        box.addView(suggestion("Write a message", "Draft a short, friendly email to reschedule a meeting."))
+        box.addView(suggestion("Plan a task", "Break a weekly study plan into clear daily steps."))
+        return box
+    }
+
+    private fun suggestion(title: String, prompt: String): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.background = roundRect(0xFFF6F6F9.toInt(), 16)
+        box.setPadding(dp(16), dp(14), dp(16), dp(14))
+        box.isClickable = true
+
+        val t = TextView(this)
+        t.text = title
+        t.textSize = 15f
+        t.setTypeface(t.typeface, Typeface.BOLD)
+        t.setTextColor(INK)
+        box.addView(t)
+
+        val p = TextView(this)
+        p.text = prompt
+        p.textSize = 13f
+        p.setTextColor(MUTED)
+        p.maxLines = 2
+        p.ellipsize = TextUtils.TruncateAt.END
+        val pLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        pLp.topMargin = dp(3)
+        box.addView(p, pLp)
+
+        box.setOnClickListener {
+            messageInput.setText(prompt)
+            messageInput.setSelection(prompt.length)
+            messageInput.requestFocus()
+            showKeyboard()
+        }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(10)
+        box.layoutParams = lp
+        return box
+    }
+
+    private fun iconButton(symbol: String, size: Float): TextView {
+        val v = TextView(this)
+        v.text = symbol
+        v.textSize = size
+        v.setTextColor(INK)
+        v.gravity = Gravity.CENTER
+        v.background = oval(SOFT)
+        v.layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+            leftMargin = dp(6)
+        }
+        return v
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun roundRect(color: Int, radiusDp: Int, strokeColor: Int? = null): GradientDrawable {
+        val g = GradientDrawable()
+        g.shape = GradientDrawable.RECTANGLE
+        g.cornerRadius = dp(radiusDp).toFloat()
+        g.setColor(color)
+        if (strokeColor != null) {
+            g.setStroke(dp(1), strokeColor)
+        }
+        return g
+    }
+
+    private fun bubbleShape(color: Int): GradientDrawable {
+        val g = GradientDrawable()
+        g.shape = GradientDrawable.RECTANGLE
+        g.cornerRadii = floatArrayOf(
+            dp(20).toFloat(), dp(20).toFloat(),
+            dp(20).toFloat(), dp(20).toFloat(),
+            dp(20).toFloat(), dp(20).toFloat(),
+            dp(6).toFloat(), dp(6).toFloat()
+        )
+        g.setColor(color)
+        return g
+    }
+
+    private fun oval(color: Int): GradientDrawable {
+        val g = GradientDrawable()
+        g.shape = GradientDrawable.OVAL
+        g.setColor(color)
+        return g
+    }
+
+    // ---------- Dialogs ----------
+
     private fun showModelPicker() {
-        val current = modelInput.text.toString().trim()
         var checked = -1
         for (i in MODELS.indices) {
-            if (MODELS[i] == current) {
+            if (MODELS[i] == model) {
                 checked = i
                 break
             }
@@ -168,64 +360,135 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Model")
             .setSingleChoiceItems(MODELS, checked) { dialog, which ->
-                modelInput.setText(MODELS[which])
-                saveSettings()
+                model = MODELS[which]
+                prefs.edit().putString(KEY_MODEL, model).apply()
+                updateChip()
                 dialog.dismiss()
             }
             .setNegativeButton("Close", null)
             .show()
     }
 
-    // Sends one tiny request to check the key and the selected model.
-    private fun testKey(button: Button) {
-        val apiKey = apiKeyInput.text.toString().trim()
-        if (TextUtils.isEmpty(apiKey)) {
-            Toast.makeText(this, "Enter your NVIDIA API key first.", Toast.LENGTH_SHORT).show()
-            apiKeyInput.requestFocus()
-            return
-        }
-        var model = modelInput.text.toString().trim()
-        if (TextUtils.isEmpty(model)) {
-            model = DEFAULT_MODEL
-            modelInput.setText(model)
-        }
-        saveSettings()
-        testing = true
-        button.isEnabled = false
-        connStatus.text = "TESTING"
-        connStatus.setTextColor(0xFF9FE6DC.toInt())
-        val key = apiKey
-        val modelId = model
-        executor.execute {
-            val result = AxlClient(key).testKey(modelId)
-            mainHandler.post {
-                if (isFinishing || isDestroyed) {
-                    return@post
-                }
-                testing = false
-                button.isEnabled = true
-                if (result.ok) {
-                    connStatus.text = "KEY OK"
-                    connStatus.setTextColor(0xFF9FE6DC.toInt())
-                } else if (result.text.startsWith("Bad API key")) {
-                    connStatus.text = "KEY BAD"
-                    connStatus.setTextColor(0xFFD996A2.toInt())
-                } else {
-                    connStatus.text = "CHECK"
-                    connStatus.setTextColor(0xFFD996A2.toInt())
-                }
-                Toast.makeText(this@MainActivity, result.text, Toast.LENGTH_LONG).show()
-            }
-        }
+    private fun updateChip() {
+        modelChip.text = model.substringAfterLast('/') + " \u25BE"
     }
 
-    private fun updateDashboard() {
-        val model = modelInput.text.toString().trim()
-        modelValue.text = if (TextUtils.isEmpty(model)) "\u2014" else model
-        val hasKey = !TextUtils.isEmpty(apiKeyInput.text.toString().trim())
-        keyValue.text = if (hasKey) "SET" else "NOT SET"
-        keyValue.setTextColor(if (hasKey) 0xFF9FE6DC.toInt() else 0xFFC7A8EC.toInt())
+    private fun showSettings() {
+        if (isFinishing || isDestroyed) {
+            return
+        }
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(22), dp(18), dp(22), dp(4))
+
+        val title = TextView(this)
+        title.text = "Settings"
+        title.textSize = 19f
+        title.setTypeface(title.typeface, Typeface.BOLD)
+        title.setTextColor(INK)
+        box.addView(title)
+
+        val label = TextView(this)
+        label.text = "NVIDIA API key"
+        label.textSize = 13f
+        label.setTextColor(MUTED)
+        val labelLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        labelLp.topMargin = dp(16)
+        box.addView(label, labelLp)
+
+        val keyEdit = EditText(this)
+        keyEdit.hint = "nvapi-..."
+        keyEdit.setHintTextColor(MUTED)
+        keyEdit.setTextColor(INK)
+        keyEdit.textSize = 15f
+        keyEdit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        keyEdit.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        keyEdit.setBackground(roundRect(SOFT, 14, LINE))
+        keyEdit.setPadding(dp(14), dp(12), dp(14), dp(12))
+        keyEdit.setText(apiKey)
+        val keyLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        keyLp.topMargin = dp(6)
+        box.addView(keyEdit, keyLp)
+
+        val status = TextView(this)
+        status.text = "Model: " + model.substringAfterLast('/')
+        status.textSize = 12f
+        status.setTextColor(MUTED)
+        val statusLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        statusLp.topMargin = dp(12)
+        box.addView(status, statusLp)
+
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        val rowLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        rowLp.topMargin = dp(16)
+        box.addView(row, rowLp)
+
+        val testBtn = TextView(this)
+        testBtn.text = "Test key"
+        testBtn.textSize = 14f
+        testBtn.setTypeface(testBtn.typeface, Typeface.BOLD)
+        testBtn.setTextColor(INK)
+        testBtn.gravity = Gravity.CENTER
+        testBtn.background = roundRect(SOFT, 14, LINE)
+        testBtn.setPadding(dp(16), dp(12), dp(16), dp(12))
+        row.addView(testBtn)
+
+        val sp = View(this)
+        row.addView(sp, LinearLayout.LayoutParams(0, 1, 1f))
+
+        val saveBtn = TextView(this)
+        saveBtn.text = "Save"
+        saveBtn.textSize = 14f
+        saveBtn.setTypeface(saveBtn.typeface, Typeface.BOLD)
+        saveBtn.setTextColor(Color.WHITE)
+        saveBtn.gravity = Gravity.CENTER
+        saveBtn.background = roundRect(INK, 14)
+        saveBtn.setPadding(dp(22), dp(12), dp(22), dp(12))
+        row.addView(saveBtn)
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(box)
+            .create()
+
+        testBtn.setOnClickListener {
+            val key = keyEdit.text.toString().trim()
+            if (TextUtils.isEmpty(key)) {
+                status.text = "Enter your NVIDIA API key first."
+                status.setTextColor(0xFFB42318.toInt())
+                return@setOnClickListener
+            }
+            status.text = "Testing..."
+            status.setTextColor(MUTED)
+            testBtn.isEnabled = false
+            executor.execute {
+                val result = AxlClient(key).testKey(model)
+                mainHandler.post {
+                    if (isFinishing || isDestroyed || !dialog.isShowing) {
+                        return@post
+                    }
+                    testBtn.isEnabled = true
+                    status.text = result.text
+                    status.setTextColor(if (result.ok) 0xFF067647.toInt() else 0xFFB42318.toInt())
+                }
+            }
+        }
+
+        saveBtn.setOnClickListener {
+            apiKey = keyEdit.text.toString().trim()
+            prefs.edit()
+                .putString(KEY_API, apiKey)
+                .putString(KEY_MODEL, model)
+                .apply()
+            hideKeyboard()
+            dialog.dismiss()
+            Toast.makeText(this, "Settings saved on this phone.", Toast.LENGTH_SHORT).show()
+        }
+
+        dialog.show()
     }
+
+    // ---------- Chat logic ----------
 
     private fun loadSavedChat() {
         var saved: JSONArray? = null
@@ -237,7 +500,7 @@ class MainActivity : Activity() {
             }
         }
         if (saved == null || saved.length() == 0) {
-            addBubble("Hello. Enter your NVIDIA API key above, then send a message.", false)
+            showWelcome()
             return
         }
         val start = Math.max(0, saved.length() - MAX_HISTORY)
@@ -259,7 +522,7 @@ class MainActivity : Activity() {
             }
         }
         if (history.length() == 1) {
-            addBubble("Hello. Enter your NVIDIA API key above, then send a message.", false)
+            showWelcome()
         }
         trimHistory()
     }
@@ -275,6 +538,17 @@ class MainActivity : Activity() {
         prefs.edit().putString(KEY_SAVED, saved.toString()).apply()
     }
 
+    private fun showWelcome() {
+        if (welcomeView.parent == null) {
+            chatContainer.addView(welcomeView, 0)
+        }
+        welcomeView.visibility = View.VISIBLE
+    }
+
+    private fun hideWelcome() {
+        welcomeView.visibility = View.GONE
+    }
+
     private fun startNewChat() {
         if (busy) {
             return
@@ -283,41 +557,28 @@ class MainActivity : Activity() {
             history.remove(1)
         }
         errorView = null
+        streamBubble = null
         chatContainer.removeAllViews()
         persistHistory()
-        addBubble("New chat. Send a message when you are ready.", false)
-    }
-
-    private fun saveSettings() {
-        prefs.edit()
-            .putString(KEY_API, apiKeyInput.text.toString().trim())
-            .putString(KEY_MODEL, modelInput.text.toString().trim())
-            .apply()
+        showWelcome()
     }
 
     private fun sendMessage() {
         if (busy) {
             return
         }
-        val apiKey = apiKeyInput.text.toString().trim()
         if (TextUtils.isEmpty(apiKey)) {
             Toast.makeText(this, "Enter your NVIDIA API key first.", Toast.LENGTH_SHORT).show()
-            apiKeyInput.requestFocus()
+            showSettings()
             return
-        }
-        var model = modelInput.text.toString().trim()
-        if (TextUtils.isEmpty(model)) {
-            model = DEFAULT_MODEL
-            modelInput.setText(model)
         }
         val text = messageInput.text.toString().trim()
         if (TextUtils.isEmpty(text)) {
             return
         }
-
-        saveSettings()
         clearError()
         messageInput.setText("")
+        hideKeyboard()
         streamBubble = null
         addBubble(text, true)
 
@@ -332,7 +593,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Could not build the request.", Toast.LENGTH_SHORT).show()
             return
         }
-        startRequest(apiKey, model)
+        startRequest()
     }
 
     // Sends the same request again after a network error. The user message is still in history.
@@ -340,23 +601,16 @@ class MainActivity : Activity() {
         if (busy) {
             return
         }
-        val apiKey = apiKeyInput.text.toString().trim()
         if (TextUtils.isEmpty(apiKey)) {
             Toast.makeText(this, "Enter your NVIDIA API key first.", Toast.LENGTH_SHORT).show()
-            apiKeyInput.requestFocus()
+            showSettings()
             return
         }
-        var model = modelInput.text.toString().trim()
-        if (TextUtils.isEmpty(model)) {
-            model = DEFAULT_MODEL
-            modelInput.setText(model)
-        }
-        saveSettings()
         clearError()
-        startRequest(apiKey, model)
+        startRequest()
     }
 
-    private fun startRequest(apiKey: String, model: String) {
+    private fun startRequest() {
         val messages = historyMessages()
         if (messages.isEmpty()) {
             return
@@ -365,17 +619,9 @@ class MainActivity : Activity() {
         activeClient = client
         streamBubble = null
         busy = true
-        sendButton.isEnabled = false
+        sendButton.visibility = View.GONE
         stopButton.isEnabled = true
         stopButton.visibility = View.VISIBLE
-        stageIndex = 0
-        pipelineView.startPipeline()
-        mainHandler.removeCallbacks(idleReset)
-        pipelineStatus.text = "RUNNING"
-        pipelineStatus.setTextColor(0xFF9FE6DC.toInt())
-        connStatus.text = "BUSY"
-        mainHandler.removeCallbacks(thinkingTicker)
-        mainHandler.post(thinkingTicker)
 
         executor.execute {
             val result = client.chat(model, messages, onDelta = { postStream(it) })
@@ -410,23 +656,8 @@ class MainActivity : Activity() {
         val wasStopped = result.cancelled
         activeClient = null
         busy = false
-        sendButton.isEnabled = true
+        sendButton.visibility = View.VISIBLE
         stopButton.visibility = View.GONE
-        mainHandler.removeCallbacks(thinkingTicker)
-        connStatus.text = "LOCAL"
-        if (wasStopped) {
-            pipelineView.resetIdle()
-            pipelineStatus.text = "STOPPED"
-            pipelineStatus.setTextColor(0xFFC7A8EC.toInt())
-        } else if (result.ok) {
-            pipelineView.finishPipeline()
-            pipelineStatus.text = "COMPLETE"
-            pipelineStatus.setTextColor(0xFF9FE6DC.toInt())
-        } else {
-            pipelineView.failPipeline()
-            pipelineStatus.text = "ERROR"
-            pipelineStatus.setTextColor(0xFFD996A2.toInt())
-        }
 
         if (result.ok) {
             val bubble = streamBubble
@@ -460,8 +691,6 @@ class MainActivity : Activity() {
                 addErrorBubble("Error: " + result.text, result.retryable)
             }
         }
-        mainHandler.removeCallbacks(idleReset)
-        mainHandler.postDelayed(idleReset, 2400L)
     }
 
     // Shows a partial reply in the streaming bubble. Runs on the UI thread.
@@ -488,48 +717,44 @@ class MainActivity : Activity() {
 
     // Shows an error. If the user can retry, the box gets a Retry button.
     private fun addErrorBubble(text: String, retryable: Boolean) {
-        val density = resources.displayMetrics.density
+        hideWelcome()
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
 
-        val tv = MetalTextView(this)
-        tv.setPalette(MetalTextView.PALETTE_TEAL)
-        tv.setTextSize(16f)
+        val tv = TextView(this)
+        tv.textSize = 14f
         tv.text = text
-        tv.setTextColor(0xFF2BFFE6.toInt())
-        tv.setShadowLayer(8f, 0f, 0f, 0x6600E5CC)
-        tv.setPadding(28, 20, 28, 20)
-        tv.setBackgroundResource(R.drawable.assistant_bubble)
-        tv.maxWidth = (resources.displayMetrics.widthPixels * 0.82f).toInt()
+        tv.setTextColor(0xFFB42318.toInt())
+        tv.setBackground(roundRect(0xFFFFF1F0.toInt(), 16))
+        tv.setPadding(dp(14), dp(12), dp(14), dp(12))
         box.addView(tv)
 
         if (retryable) {
-            val btn = Button(this)
-            btn.text = "Re\u00eencearc\u0103"
+            val btn = TextView(this)
+            btn.text = "Retry"
             btn.textSize = 13f
-            btn.setTextColor(0xFF12041F.toInt())
-            btn.setBackgroundResource(R.drawable.btn_violet)
-            btn.setPadding((density * 14).toInt(), (density * 6).toInt(), (density * 14).toInt(), (density * 6).toInt())
-            btn.minWidth = 0
-            btn.stateListAnimator = null
+            btn.setTypeface(btn.typeface, Typeface.BOLD)
+            btn.setTextColor(Color.WHITE)
+            btn.gravity = Gravity.CENTER
+            btn.background = roundRect(INK, 18)
+            btn.setPadding(dp(18), dp(8), dp(18), dp(8))
             btn.setOnClickListener { retry() }
             val blp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            blp.topMargin = (density * 8).toInt()
+            blp.topMargin = dp(8)
             box.addView(btn, blp)
         }
 
         val lp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        lp.setMargins(6, 6, 6, 6)
+        lp.topMargin = dp(10)
+        lp.bottomMargin = dp(4)
         lp.gravity = Gravity.START
-        box.layoutParams = lp
-
-        chatContainer.addView(box)
+        chatContainer.addView(box, lp)
         scrollToBottom()
         errorView = box
     }
@@ -541,35 +766,36 @@ class MainActivity : Activity() {
     }
 
     private fun addBubble(text: String, isUser: Boolean): TextView {
-        val tv = MetalTextView(this)
-        tv.setPalette(if (isUser) MetalTextView.PALETTE_VIOLET else MetalTextView.PALETTE_TEAL)
-        // Set the size before the text, so the gradient fits the final letter width.
-        tv.setTextSize(16f)
-        tv.text = text
-        tv.setTextColor(if (isUser) 0xFFE9D8FF.toInt() else 0xFF2BFFE6.toInt())
-        tv.setShadowLayer(
-            if (isUser) 6f else 8f, 0f, 0f,
-            if (isUser) 0x66B36BFF else 0x6600E5CC
-        )
-        tv.setPadding(28, 20, 28, 20)
-        tv.setBackgroundResource(if (isUser) R.drawable.user_bubble else R.drawable.assistant_bubble)
         if (isUser) {
-            tv.setTextIsSelectable(true)
+            hideWelcome()
+        }
+        val tv = TextView(this)
+        tv.text = text
+        if (isUser) {
+            tv.textSize = 15f
+            tv.setTextColor(INK)
+            tv.setBackground(bubbleShape(0xFFEEF0FB.toInt()))
+            tv.setPadding(dp(14), dp(10), dp(14), dp(10))
+            tv.maxWidth = (resources.displayMetrics.widthPixels * 0.82f).toInt()
         } else {
-            // Long-press an AI bubble to copy the whole reply.
+            tv.textSize = 16f
+            tv.setTextColor(0xFF1C1C1E.toInt())
+            tv.setLineSpacing(dp(3).toFloat(), 1f)
+            tv.setTextIsSelectable(true)
+            // Long-press a reply to copy the whole text.
             tv.setOnLongClickListener { v ->
                 copyText((v as TextView).text.toString())
                 true
             }
         }
-        tv.maxWidth = (resources.displayMetrics.widthPixels * 0.82f).toInt()
 
         val lp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        lp.setMargins(6, 6, 6, 6)
         lp.gravity = if (isUser) Gravity.END else Gravity.START
+        lp.topMargin = dp(if (isUser) 6 else 12)
+        lp.bottomMargin = dp(if (isUser) 2 else 6)
         tv.layoutParams = lp
 
         chatContainer.addView(tv)
@@ -590,11 +816,19 @@ class MainActivity : Activity() {
         chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
+    private fun showKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        imm.showSoftInput(messageInput, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        imm.hideSoftInputFromWindow(messageInput.windowToken, 0)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         activeClient?.cancel()
-        mainHandler.removeCallbacks(thinkingTicker)
-        mainHandler.removeCallbacks(idleReset)
         executor.shutdownNow()
     }
 
@@ -606,9 +840,10 @@ class MainActivity : Activity() {
         private const val KEY_SAVED = "saved_history"
         private const val MAX_HISTORY = 20
 
-        // Small task blocks shown while the reply loads.
-        private val STAGES = arrayOf("SCAN", "CONTEXT", "THINK", "WRITE")
-        private const val STAGE_MS = 1600L
+        private val INK = 0xFF111114.toInt()
+        private val MUTED = 0xFF8A8A8F.toInt()
+        private val SOFT = 0xFFF4F4F7.toInt()
+        private val LINE = 0xFFE5E5EA.toInt()
 
         // Chat models that answered as active on 21 Dec 2026.
         private val MODELS = arrayOf(

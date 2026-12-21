@@ -1,55 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#05080D">
+    android:background="#FFFFFF"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp">
 
-    <com.example.nvidiachat.SciFiBackgroundView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+    <TextView
+        android:id="@+id/splashTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:letterSpacing="0.04"
+        android:text="AXL"
+        android:textColor="#111114"
+        android:textSize="42sp"
+        android:textStyle="bold" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="24dp">
-
-        <com.example.nvidiachat.MetalTextView
-            android:id="@+id/splashTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:tag="teal"
-            android:letterSpacing="0.12"
-            android:shadowColor="#6600E5CC"
-            android:shadowDx="0"
-            android:shadowDy="0"
-            android:shadowRadius="20"
-            android:text="AXL AGL"
-            android:textColor="#B9E6DE"
-            android:textSize="46sp"
-            android:textStyle="bold" />
-
-        <com.example.nvidiachat.BeamView
-            android:id="@+id/splashBeam"
-            android:layout_width="180dp"
-            android:layout_height="8dp"
-            android:layout_marginTop="10dp" />
-
-        <com.example.nvidiachat.MetalTextView
-            android:id="@+id/splashSub"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:tag="violet"
-            android:letterSpacing="0.16"
-            android:shadowColor="#66B36BFF"
-            android:shadowDx="0"
-            android:shadowDy="0"
-            android:shadowRadius="12"
-            android:text="NEURAL CONSOLE"
-            android:textColor="#CDB8EC"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-</FrameLayout>
+    <TextView
+        android:id="@+id/splashSub"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Your AI chat"
+        android:textColor="#8A8A8F"
+        android:textSize="15sp" />
+</LinearLayout>

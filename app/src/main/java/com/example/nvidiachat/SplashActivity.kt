@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
-import android.view.View
 
 class SplashActivity : Activity() {
 
@@ -24,14 +23,6 @@ class SplashActivity : Activity() {
 
         try {
             setContentView(R.layout.activity_splash)
-            val title = findViewById<View>(R.id.splashTitle)
-            if (title is MetalTextView) {
-                title.startShimmer()
-            }
-            val sub = findViewById<View>(R.id.splashSub)
-            if (sub is MetalTextView) {
-                sub.startShimmer()
-            }
         } catch (t: Throwable) {
             CrashGuard.showError(this, t)
             return
@@ -59,6 +50,6 @@ class SplashActivity : Activity() {
     }
 
     companion object {
-        private const val BANNER_MS = 1200L
+        private const val BANNER_MS = 900L
     }
 }
