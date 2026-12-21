@@ -505,7 +505,7 @@ class MainActivity : Activity() {
 
         if (retryable) {
             val btn = Button(this)
-            btn.text = "Re\u00eencearc\u0103"
+            btn.text = "Reîncearcă"
             btn.textSize = 13f
             btn.setTextColor(0xFF12041F.toInt())
             btn.setBackgroundResource(R.drawable.btn_violet)

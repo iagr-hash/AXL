@@ -39,7 +39,7 @@
                     android:shadowDx="0"
                     android:shadowDy="0"
                     android:shadowRadius="14"
-                    android:text="AXL AGL"
+                    android:text="AXL"
                     android:textColor="#B9E6DE"
                     android:textSize="24sp"
                     android:textStyle="bold" />
