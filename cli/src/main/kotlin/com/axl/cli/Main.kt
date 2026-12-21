@@ -10,9 +10,16 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
 private const val VERSION = "2.0"
-private const val SYSTEM_PROMPT = "You are a helpful assistant. Give short, clear answers."
 private const val MAX_MESSAGES = 20
 private const val DEFAULT_SESSION = "default"
+private const val DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
+
+data class ProviderConfig(
+    val name: String,
+    val baseUrl: String,
+    val apiKey: String? = null,
+    val defaultModel: String? = null
+)
 
 private class Options {
     var model: String? = null
@@ -264,8 +271,21 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
     val session = opts.session?.trim()?.ifEmpty { null } ?: DEFAULT_SESSION
     val saved = loadSession(session)
     var model = opts.model ?: saved?.first ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
+    var currentBaseUrl = baseUrl
+    var currentKey = key
+
+    val providers = loadProviders()
+    var providerIdx = providers.indexOfFirst { it.baseUrl == currentBaseUrl }
+    if (providerIdx < 0) providerIdx = 0
+    currentBaseUrl = providers[providerIdx].baseUrl
+    currentKey = providers[providerIdx].apiKey ?: currentKey
+    if (providers[providerIdx].defaultModel != null && model == AxlClient.DEFAULT_MODEL) {
+        model = providers[providerIdx].defaultModel!!
+    }
+
+    var identity = loadIdentity()
     val messages = ArrayList<AxlMessage>()
-    messages.add(AxlMessage("system", SYSTEM_PROMPT))
+    messages.add(AxlMessage("system", identity))
     saved?.second?.let { messages.addAll(it) }
     val partial = AtomicReference("")
 
@@ -280,6 +300,7 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
     }
 
     println("AXL CLI $VERSION")
+    println("Provider: ${providers[providerIdx].name} (${providers[providerIdx].baseUrl})")
     println("Model: $model")
     println("Session: $session (${messages.size - 1} saved messages)")
     println("Type /help for commands, /exit to quit. Ctrl+C stops a reply.")
@@ -321,7 +342,7 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
             continue
         }
         if (text == "/models") {
-            val res = AxlClient(key, baseUrl).listModels()
+            val res = AxlClient(currentKey, currentBaseUrl).listModels()
             if (!res.ok) {
                 println("Error: " + res.error)
             } else {
@@ -329,6 +350,224 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
                 for (m in res.models) {
                     println(m)
                 }
+            }
+            continue
+        }
+        if (text == "/sessions" || text.startsWith("/sessions ")) {
+            val arg = text.removePrefix("/sessions").trim()
+            val dir = File(configFile().parentFile, "sessions")
+            val names = dir.listFiles { f -> f.isFile && f.name.endsWith(".json") }
+                ?.map { it.name.removeSuffix(".json") }
+                ?.sorted() ?: emptyList()
+            if (arg.isEmpty()) {
+                println("Saved sessions:")
+                for (n in names) {
+                    println(if (n == session) "  * $n (current)" else "    $n")
+                }
+                continue
+            }
+            if (arg !in names) {
+                println("No session named '$arg'. Existing: ${names.joinToString(", ")}")
+                continue
+            }
+            // Save current, then switch
+            saveSession(session, model, messages)
+            val newSaved = loadSession(arg)
+            while (messages.size > 1) {
+                messages.removeAt(messages.size - 1)
+            }
+            newSaved?.let {
+                model = it.first ?: model
+                messages.addAll(it.second)
+            }
+            session = arg
+            saveSession(session, model, messages)
+            println("Switched to session '$session' (model: $model, ${messages.size - 1} messages).")
+            continue
+        }
+        if (text == "/skills" || text.startsWith("/skills ")) {
+            val parts = text.removePrefix("/skills").trim().split(limit = 2)
+            val cmd = parts.firstOrNull() ?: ""
+            val rest = parts.getOrNull(1) ?: ""
+            when (cmd) {
+                "", "list" -> {
+                    val skills = listSkills()
+                    if (skills.isEmpty()) {
+                        println("No skills yet. Use /skills add <name> to create one.")
+                    } else {
+                        println("Skills:")
+                        for (s in skills) {
+                            println("  $s")
+                        }
+                    }
+                }
+                "show" -> {
+                    val name = rest.trim()
+                    if (name.isEmpty()) {
+                        println("Usage: /skills show <name>")
+                    } else {
+                        val content = readSkill(name)
+                        if (content == null) {
+                            println("Skill '$name' not found.")
+                        } else {
+                            println("--- $name ---")
+                            println(content)
+                            println("--- end ---")
+                        }
+                    }
+                }
+                "add" -> {
+                    val name = rest.trim()
+                    if (name.isEmpty()) {
+                        println("Usage: /skills add <name>")
+                    } else {
+                        val existing = readSkill(name)
+                        if (existing != null) {
+                            println("Skill '$name' already exists. Current content:")
+                            println(existing)
+                            println("Use /skills edit <name> to overwrite.")
+                        } else {
+                            writeSkill(name, "")
+                            println("Created empty skill '$name'. Edit it with /skills edit $name")
+                        }
+                    }
+                }
+                "edit" -> {
+                    val name = rest.trim()
+                    if (name.isEmpty()) {
+                        println("Usage: /skills edit <name>")
+                    } else {
+                        println("Enter skill content for '$name'. Type a line with just 'END' to finish.")
+                        val buf = StringBuilder()
+                        while (true) {
+                            val l = reader.readLine() ?: break
+                            if (l == "END") break
+                            if (buf.isNotEmpty()) buf.append("\n")
+                            buf.append(l)
+                        }
+                        writeSkill(name, buf.toString())
+                        println("Saved skill '$name'.")
+                    }
+                }
+                else -> println("Unknown /skills subcommand: $cmd. Try: list, show, add, edit")
+            }
+            continue
+        }
+        if (text == "/agents" || text.startsWith("/agents ")) {
+            val arg = text.removePrefix("/agents").trim()
+            val agents = loadAgents()
+            if (arg.isEmpty()) {
+                if (agents.isEmpty()) {
+                    println("No agent config yet. Use /agents <key> <value> to set one.")
+                } else {
+                    println("Agent config:")
+                    for ((k, v) in agents) {
+                        println("  $k = $v")
+                    }
+                }
+                continue
+            }
+            val kv = arg.split(limit = 2)
+            val k = kv.firstOrNull() ?: ""
+            val v = kv.getOrNull(1) ?: ""
+            if (k.isEmpty()) {
+                println("Usage: /agents <key> <value>")
+                continue
+            }
+            val updated = agents.toMutableMap()
+            updated[k] = v
+            saveAgents(updated)
+            println("Agent config set: $k = $v")
+            continue
+        }
+        if (text == "/identity" || text.startsWith("/identity ")) {
+            val arg = text.removePrefix("/identity").trim()
+            if (arg.isEmpty()) {
+                println("Current identity:")
+                println(identity)
+                continue
+            }
+            identity = arg
+            saveIdentity(identity)
+            // Replace the system message in history
+            if (messages.isNotEmpty() && messages[0].role == "system") {
+                messages[0] = AxlMessage("system", identity)
+            } else {
+                messages.add(0, AxlMessage("system", identity))
+            }
+            saveSession(session, model, messages)
+            println("Identity updated.")
+            continue
+        }
+        if (text == "/provider" || text.startsWith("/provider ")) {
+            val parts = text.removePrefix("/provider").trim().split(limit = 2)
+            val cmd = parts.firstOrNull() ?: ""
+            val rest = parts.getOrNull(1) ?: ""
+            when (cmd) {
+                "", "list" -> {
+                    println("Providers:")
+                    for ((i, p) in providers.withIndex()) {
+                        println(if (i == providerIdx) "  * ${p.name} (${p.baseUrl})${p.apiKey?.let { " key set" } ?: " no key"}" else "    ${p.name} (${p.baseUrl})${p.apiKey?.let { " key set" } ?: " no key"}")
+                    }
+                }
+                "add" -> {
+                    val kv = rest.split(limit = 3)
+                    val name = kv.firstOrNull() ?: ""
+                    val url = kv.getOrNull(1) ?: ""
+                    val apiKey = kv.getOrNull(2)?.trim().ifEmpty { null }
+                    if (name.isEmpty() || url.isEmpty()) {
+                        println("Usage: /provider add <name> <base-url> [api-key]")
+                    } else {
+                        val newProvider = ProviderConfig(name, url, apiKey, null)
+                        val updated = providers.toMutableList()
+                        updated.removeAll { it.name == name }
+                        updated.add(newProvider)
+                        saveProviders(updated)
+                        providers.clear()
+                        providers.addAll(updated)
+                        println("Provider '$name' added.")
+                    }
+                }
+                "use" -> {
+                    val name = rest.trim()
+                    if (name.isEmpty()) {
+                        println("Usage: /provider use <name>")
+                    } else {
+                        val idx = providers.indexOfFirst { it.name == name }
+                        if (idx < 0) {
+                            println("Provider '$name' not found.")
+                        } else {
+                            providerIdx = idx
+                            currentBaseUrl = providers[providerIdx].baseUrl
+                            currentKey = providers[providerIdx].apiKey ?: currentKey
+                            if (providers[providerIdx].defaultModel != null) {
+                                model = providers[providerIdx].defaultModel!!
+                            }
+                            saveConfig(null, model)
+                            saveSession(session, model, messages)
+                            println("Using provider '${providers[providerIdx].name}' (${currentBaseUrl}), model: $model")
+                        }
+                    }
+                }
+                "remove" -> {
+                    val name = rest.trim()
+                    if (name.isEmpty()) {
+                        println("Usage: /provider remove <name>")
+                    } else {
+                        val idx = providers.indexOfFirst { it.name == name }
+                        if (idx < 0) {
+                            println("Provider '$name' not found.")
+                        } else {
+                            providers.removeAt(idx)
+                            saveProviders(providers)
+                            if (providerIdx >= providers.size) providerIdx = providers.lastIndex
+                            currentBaseUrl = providers[providerIdx].baseUrl
+                            currentKey = providers[providerIdx].apiKey ?: currentKey
+                            println("Provider '$name' removed. Using '${providers[providerIdx].name}'.")
+                        }
+                    }
+                }
+                else -> println("Unknown /provider subcommand: $cmd. Try: list, add, use, remove")
             }
             continue
         }
@@ -342,7 +581,7 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
         System.out.flush()
         partial.set("")
         val printer = StreamPrinter()
-        val client = AxlClient(key, baseUrl)
+        val client = AxlClient(currentKey, currentBaseUrl)
         RunState.activeClient.set(client)
         val res = try {
             client.chat(model, messages, onDelta = {
@@ -467,6 +706,146 @@ private fun restrict(f: File) {
     f.setWritable(true, true)
 }
 
+// ---------- Provider management ----------
+
+private fun providerFile(): File = File(configFile().parentFile, "providers.json")
+
+private fun loadProviders(): List<ProviderConfig> {
+    val f = providerFile()
+    if (!f.exists()) {
+        return listOf(
+            ProviderConfig("nvidia", DEFAULT_BASE_URL, null, AxlClient.DEFAULT_MODEL)
+        )
+    }
+    return try {
+        val o = JSONObject(f.readText())
+        val arr = o.optJSONArray("providers") ?: JSONArray()
+        val list = ArrayList<ProviderConfig>()
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            list.add(ProviderConfig(
+                p.optString("name", ""),
+                p.optString("baseUrl", DEFAULT_BASE_URL),
+                p.optString("apiKey", "").ifEmpty { null },
+                p.optString("defaultModel", "").ifEmpty { null }
+            ))
+        }
+        if (list.isEmpty()) {
+            listOf(ProviderConfig("nvidia", DEFAULT_BASE_URL, null, AxlClient.DEFAULT_MODEL))
+        } else {
+            list
+        }
+    } catch (_: Exception) {
+        listOf(ProviderConfig("nvidia", DEFAULT_BASE_URL, null, AxlClient.DEFAULT_MODEL))
+    }
+}
+
+private fun saveProviders(providers: List<ProviderConfig>) {
+    try {
+        val arr = JSONArray()
+        for (p in providers) {
+            arr.put(JSONObject()
+                .put("name", p.name)
+                .put("baseUrl", p.baseUrl)
+                .put("apiKey", p.apiKey ?: "")
+                .put("defaultModel", p.defaultModel ?: ""))
+        }
+        val o = JSONObject().put("providers", arr)
+        val f = providerFile()
+        f.parentFile?.mkdirs()
+        f.writeText(o.toString())
+        restrict(f)
+    } catch (e: Exception) {
+        println("Could not save providers: " + e.message)
+    }
+}
+
+// ---------- Identity management ----------
+
+private fun identityFile(): File = File(configFile().parentFile, "identity")
+
+private fun loadIdentity(): String {
+    val f = identityFile()
+    return if (f.exists()) f.readText().trim() else SYSTEM_PROMPT
+}
+
+private fun saveIdentity(text: String) {
+    try {
+        val f = identityFile()
+        f.parentFile?.mkdirs()
+        f.writeText(text)
+        restrict(f)
+    } catch (e: Exception) {
+        println("Could not save identity: " + e.message)
+    }
+}
+
+private const val SYSTEM_PROMPT = "You are a helpful assistant. Give short, clear answers."
+
+// ---------- Skills management ----------
+
+private fun skillsDir(): File = File(configFile().parentFile, "skills")
+
+private fun listSkills(): List<String> {
+    val d = skillsDir()
+    return d.listFiles { f -> f.isFile && f.name.endsWith(".md") }
+        ?.map { it.name.removeSuffix(".md") }
+        ?.sorted() ?: emptyList()
+}
+
+private fun readSkill(name: String): String? {
+    val f = File(skillsDir(), name + ".md")
+    return if (f.exists()) f.readText() else null
+}
+
+private fun writeSkill(name: String, content: String) {
+    try {
+        val d = skillsDir()
+        d.mkdirs()
+        val f = File(d, name + ".md")
+        f.writeText(content)
+        restrict(f)
+    } catch (e: Exception) {
+        println("Could not save skill: " + e.message)
+    }
+}
+
+// ---------- Agents management ----------
+
+private fun agentsFile(): File = File(configFile().parentFile, "agents.json")
+
+private fun loadAgents(): Map<String, String> {
+    val f = agentsFile()
+    if (!f.exists()) return emptyMap()
+    return try {
+        val o = JSONObject(f.readText())
+        val keys = o.keys()
+        val map = mutableMapOf<String, String>()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            map[k] = o.optString(k, "")
+        }
+        map
+    } catch (_: Exception) {
+        emptyMap()
+    }
+}
+
+private fun saveAgents(agents: Map<String, String>) {
+    try {
+        val o = JSONObject()
+        for ((k, v) in agents) {
+            o.put(k, v)
+        }
+        val f = agentsFile()
+        f.parentFile?.mkdirs()
+        f.writeText(o.toString())
+        restrict(f)
+    } catch (e: Exception) {
+        println("Could not save agents: " + e.message)
+    }
+}
+
 private fun loadConfig(): Properties {
     val p = Properties()
     val f = configFile()
@@ -538,11 +917,16 @@ private fun printChatHelp() {
     println(
         """
         Commands:
-          /model [id]   Show the model, or switch to another model
-          /models       List model IDs from NVIDIA
-          /new          Start a new chat in this session
-          /help         Show this help
-          /exit         Quit
+          /model [id]      Show the model, or switch to another model
+          /models          List model IDs from the current provider
+          /sessions [name] List saved sessions, or switch to one
+          /skills          List skills (show/add/edit)
+          /agents [k v]    Show or set agent config
+          /identity [text] Show or set the system identity prompt
+          /provider        List/add/use/remove API providers
+          /new             Start a new chat in this session
+          /help            Show this help
+          /exit            Quit
 
         Ctrl+C stops the reply in progress. Press Ctrl+C at the prompt to quit.
         """.trimIndent()
