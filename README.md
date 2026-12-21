@@ -30,13 +30,20 @@ Commands:
 
 ```text
 axl [chat]                Start an interactive chat
+echo "prompt" | axl       Send a piped prompt and print the reply
 axl run "prompt"          Send one prompt and print the reply
 axl models                List model IDs from NVIDIA
 axl test                  Check the key and the selected model
 axl auth <api-key>        Save the NVIDIA API key on this machine
 ```
 
-Options: `-m, --model <id>`, `-k, --key <key>`, `--base-url <url>`.
+Options: `-m, --model <id>`, `-k, --key <key>`, `-s, --session <name>`, `--base-url <url>`.
+
+Prompt from a pipe: `echo "prompt" | axl` or `cat notes.txt | axl run` sends one prompt and exits. The prompt can also come from a file: `axl < notes.txt`.
+
+Sessions: the interactive chat saves its history in `~/.config/axl/sessions/<name>.json` after each reply. The next start opens the same session with the saved model and messages. Use `-s <name>` to keep separate chats. `/new` clears the current session.
+
+Stop a reply: press Ctrl+C while the reply is streaming. The CLI stops the request and saves the partial reply in the session.
 
 Inside the interactive chat: `/model [id]`, `/models`, `/new`, `/help`, `/exit`.
 

@@ -21,4 +21,5 @@ application {
 
 dependencies {
     implementation(project(":sdk"))
+    implementation("org.json:json:20240303")
 }
