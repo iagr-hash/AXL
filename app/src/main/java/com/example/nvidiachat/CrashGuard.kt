@@ -68,7 +68,7 @@ object CrashGuard {
         root.setPadding(32, 32, 32, 32)
 
         val title = TextView(activity)
-        title.text = "AXL error"
+        title.text = "AXL AGL error"
         title.setTextColor(0xFF9FE6DC.toInt())
         title.textSize = 20f
         root.addView(title)
@@ -101,7 +101,7 @@ object CrashGuard {
         copy.setOnClickListener {
             val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText("AXL error", lastShown))
+                cm.setPrimaryClip(ClipData.newPlainText("AXL AGL error", lastShown))
                 Toast.makeText(activity, "Error copied.", Toast.LENGTH_SHORT).show()
             }
         }
@@ -109,5 +109,5 @@ object CrashGuard {
         activity.setContentView(root)
     }
 
-    private fun fullText(e: Throwable): String = "AXL error\n\n" + stackOf(e)
+    private fun fullText(e: Throwable): String = "AXL AGL error\n\n" + stackOf(e)
 }

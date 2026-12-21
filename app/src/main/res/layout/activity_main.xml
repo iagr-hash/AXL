@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F7F7F8"
+    android:background="#0F172A"
     android:fitsSystemWindows="true">
 
     <LinearLayout
@@ -31,8 +31,8 @@
                     android:id="@+id/titleView"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="AXL"
-                    android:textColor="#202124"
+                    android:text="AXL AGL"
+                    android:textColor="#F8FAFC"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -44,15 +44,15 @@
                     android:ellipsize="end"
                     android:maxWidth="220dp"
                     android:singleLine="true"
-                    android:text="NVIDIA assistant"
-                    android:textColor="#737780"
+                    android:text="NVIDIA agents"
+                    android:textColor="#94A3B8"
                     android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/tile_bg"
+                android:background="#1E293B"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="10dp"
@@ -64,7 +64,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="●"
-                    android:textColor="#438A71"
+                    android:textColor="#22D3EE"
                     android:textSize="10sp" />
 
                 <TextView
@@ -74,7 +74,7 @@
                     android:layout_marginStart="5dp"
                     android:letterSpacing="0.08"
                     android:text="READY"
-                    android:textColor="#366F5D"
+                    android:textColor="#22D3EE"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -92,13 +92,13 @@
                 android:id="@+id/modelsButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/btn_violet"
+                android:background="#1E293B"
                 android:minWidth="0dp"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:stateListAnimator="@null"
                 android:text="Model"
-                android:textColor="#34363B"
+                android:textColor="#F8FAFC"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -107,13 +107,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/btn_violet"
+                android:background="#1E293B"
                 android:minWidth="0dp"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:stateListAnimator="@null"
                 android:text="New chat"
-                android:textColor="#34363B"
+                android:textColor="#F8FAFC"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -122,13 +122,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/btn_violet"
+                android:background="#1E293B"
                 android:minWidth="0dp"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:stateListAnimator="@null"
                 android:text="Settings"
-                android:textColor="#34363B"
+                android:textColor="#F8FAFC"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -139,7 +139,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/card_bg"
+            android:background="#1E293B"
             android:orientation="vertical"
             android:padding="12dp"
             android:visibility="gone">
@@ -149,7 +149,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="Connection"
-                android:textColor="#202124"
+                android:textColor="#F8FAFC"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -164,14 +164,14 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:background="@drawable/input_bg"
+                    android:background="#334155"
                     android:hint="NVIDIA API key (nvapi-...)"
                     android:importantForAutofill="no"
                     android:inputType="textPassword"
                     android:padding="10dp"
                     android:singleLine="true"
-                    android:textColor="#202124"
-                    android:textColorHint="#858992"
+                    android:textColor="#F8FAFC"
+                    android:textColorHint="#94A3B8"
                     android:textSize="14sp" />
 
                 <Button
@@ -179,13 +179,13 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:background="@drawable/btn_teal"
+                    android:background="#22D3EE"
                     android:minWidth="0dp"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:stateListAnimator="@null"
                     android:text="Save"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#0F172A"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -203,14 +203,14 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:background="@drawable/input_bg"
+                    android:background="#334155"
                     android:hint="Model ID"
                     android:importantForAutofill="no"
                     android:inputType="textNoSuggestions"
                     android:padding="10dp"
                     android:singleLine="true"
-                    android:textColor="#202124"
-                    android:textColorHint="#858992"
+                    android:textColor="#F8FAFC"
+                    android:textColorHint="#94A3B8"
                     android:textSize="14sp" />
 
             </LinearLayout>
@@ -221,7 +221,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="API key not set"
-                android:textColor="#737780"
+                android:textColor="#94A3B8"
                 android:textSize="12sp" />
 
             <Button
@@ -229,13 +229,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:background="@drawable/btn_teal"
+                android:background="#22D3EE"
                 android:minWidth="0dp"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:stateListAnimator="@null"
                 android:text="Test key"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -246,7 +246,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/tile_bg"
+            android:background="#1E293B"
             android:orientation="vertical"
             android:padding="8dp"
             android:visibility="gone">
@@ -262,7 +262,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Working"
-                    android:textColor="#34363B"
+                    android:textColor="#F8FAFC"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -272,7 +272,7 @@
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.12"
                     android:text="PREPARING"
-                    android:textColor="#737780"
+                    android:textColor="#94A3B8"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -314,7 +314,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/input_bg"
+                android:background="#1E293B"
                 android:gravity="top"
                 android:hint="Ask anything"
                 android:importantForAutofill="no"
@@ -322,8 +322,8 @@
                 android:maxLines="4"
                 android:minHeight="48dp"
                 android:padding="10dp"
-                android:textColor="#202124"
-                android:textColorHint="#858992"
+                android:textColor="#F8FAFC"
+                android:textColorHint="#94A3B8"
                 android:textSize="15sp" />
 
             <Button
@@ -331,13 +331,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/btn_teal"
+                android:background="#22D3EE"
                 android:minWidth="0dp"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:stateListAnimator="@null"
                 android:text="Send"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -346,13 +346,13 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/btn_violet"
+                android:background="#EF4444"
                 android:minWidth="0dp"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:stateListAnimator="@null"
                 android:text="Stop"
-                android:textColor="#12041F"
+                android:textColor="#FFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:visibility="gone" />

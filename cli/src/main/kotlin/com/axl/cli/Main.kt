@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
 private const val VERSION = "2.0"
+private const val BRAND = "AXL AGL"
 private const val MAX_MESSAGES = 20
 private const val DEFAULT_SESSION = "default"
 private const val DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
@@ -53,7 +54,7 @@ fun main(args: Array<String>) {
                 return
             }
             "-v", "--version" -> {
-                println("AXL CLI $VERSION")
+                println("$BRAND $VERSION")
                 return
             }
             "-m", "--model" -> if (i + 1 < args.size) opts.model = args[++i]
@@ -251,12 +252,7 @@ private fun runOnce(prompt: String, key: String, model: String, baseUrl: String)
     val messages = listOf(AxlMessage("system", SYSTEM_PROMPT), AxlMessage("user", prompt))
     val printer = StreamPrinter()
     val client = AxlClient(key, baseUrl)
-    RunState.activeClient.set(client)
-    val res = try {
-        client.chat(model, messages, onDelta = printer::show)
-    } finally {
-        RunState.activeClient.set(null)
-    }
+    val res = client.chatWithWatchdog(model, messages, onDelta = printer::show)
     println()
     if (res.cancelled || RunState.interrupted) {
         return
@@ -299,7 +295,7 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
         }
     }
 
-    println("AXL CLI $VERSION")
+    println("$BRAND $VERSION")
     println("Provider: ${providers[providerIdx].name} (${providers[providerIdx].baseUrl})")
     println("Model: $model")
     println("Session: $session (${messages.size - 1} saved messages)")
@@ -580,17 +576,11 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
         print("ai>  ")
         System.out.flush()
         partial.set("")
-        val printer = StreamPrinter()
         val client = AxlClient(currentKey, currentBaseUrl)
-        RunState.activeClient.set(client)
-        val res = try {
-            client.chat(model, messages, onDelta = {
-                partial.set(it)
-                printer.show(it)
-            })
-        } finally {
-            RunState.activeClient.set(null)
-        }
+        val res = client.chatWithWatchdog(model, messages, onDelta = {
+            partial.set(it)
+            printer.show(it)
+        })
         println()
         if (RunState.interrupted || res.cancelled) {
             // The Ctrl+C hook already saved the partial reply to the session.
@@ -782,7 +772,6 @@ private fun saveIdentity(text: String) {
 
 private const val SYSTEM_PROMPT = "You are a helpful assistant. Give short, clear answers."
 
-// ---------- Skills management ----------
 
 private fun skillsDir(): File = File(configFile().parentFile, "skills")
 
@@ -883,7 +872,7 @@ private fun missingKey() {
 private fun printHelp() {
     println(
         """
-        AXL CLI $VERSION - chat with NVIDIA models from the terminal.
+        $BRAND $VERSION - chat with NVIDIA models from the terminal.
 
         Usage:
           axl [chat]                Start an interactive chat

@@ -75,7 +75,7 @@ class MainActivity : Activity() {
         }
         pipelineView.resetIdle()
         pipelineStatus.text = "READY"
-        pipelineStatus.setTextColor(0xFF737780.toInt())
+        pipelineStatus.setTextColor(0xFF94A3B8.toInt())
         pipelineCard.visibility = View.GONE
     }
 
@@ -203,7 +203,7 @@ class MainActivity : Activity() {
         testing = true
         button.isEnabled = false
         connStatus.text = "TESTING"
-        connStatus.setTextColor(0xFF366F5D.toInt())
+        connStatus.setTextColor(0xFF22D3EE.toInt())
         val key = apiKey
         val modelId = model
         executor.execute {
@@ -216,13 +216,13 @@ class MainActivity : Activity() {
                 button.isEnabled = true
                 if (result.ok) {
                     connStatus.text = "KEY OK"
-                    connStatus.setTextColor(0xFF366F5D.toInt())
+                    connStatus.setTextColor(0xFF22D3EE.toInt())
                 } else if (result.text.startsWith("Bad API key")) {
                     connStatus.text = "KEY BAD"
-                    connStatus.setTextColor(0xFFB42318.toInt())
+                    connStatus.setTextColor(0xFFEF4444.toInt())
                 } else {
                     connStatus.text = "CHECK"
-                    connStatus.setTextColor(0xFFB42318.toInt())
+                    connStatus.setTextColor(0xFFEF4444.toInt())
                 }
                 Toast.makeText(this@MainActivity, result.text, Toast.LENGTH_LONG).show()
             }
@@ -234,7 +234,7 @@ class MainActivity : Activity() {
         modelValue.text = if (TextUtils.isEmpty(model)) "\u2014" else model
         val hasKey = !TextUtils.isEmpty(apiKeyInput.text.toString().trim())
         keyValue.text = if (hasKey) "API key saved on this device" else "API key not set"
-        keyValue.setTextColor(if (hasKey) 0xFF366F5D.toInt() else 0xFF737780.toInt())
+        keyValue.setTextColor(if (hasKey) 0xFF22D3EE.toInt() else 0xFF94A3B8.toInt())
     }
 
     private fun loadSavedChat() {
@@ -247,7 +247,7 @@ class MainActivity : Activity() {
             }
         }
         if (saved == null || saved.length() == 0) {
-            addBubble("Hi, I'm AXL. What would you like to work on?", false)
+            addBubble("Hi, I'm AXL AGL. What would you like to work on?", false)
             return
         }
         val start = Math.max(0, saved.length() - MAX_HISTORY)
@@ -269,7 +269,7 @@ class MainActivity : Activity() {
             }
         }
         if (history.length() == 1) {
-            addBubble("Hi, I'm AXL. What would you like to work on?", false)
+            addBubble("Hi, I'm AXL AGL. What would you like to work on?", false)
         }
         trimHistory()
     }
@@ -430,15 +430,15 @@ class MainActivity : Activity() {
         if (wasStopped) {
             pipelineView.resetIdle()
             pipelineStatus.text = "STOPPED"
-            pipelineStatus.setTextColor(0xFF6B4E8F.toInt())
+            pipelineStatus.setTextColor(0xFF818CF8.toInt())
         } else if (result.ok) {
             pipelineView.finishPipeline()
             pipelineStatus.text = "COMPLETE"
-            pipelineStatus.setTextColor(0xFF366F5D.toInt())
+            pipelineStatus.setTextColor(0xFF22D3EE.toInt())
         } else {
             pipelineView.failPipeline()
             pipelineStatus.text = "ERROR"
-            pipelineStatus.setTextColor(0xFFB42318.toInt())
+            pipelineStatus.setTextColor(0xFFEF4444.toInt())
         }
 
         if (result.ok) {
@@ -508,7 +508,7 @@ class MainActivity : Activity() {
         val tv = TextView(this)
         tv.setTextSize(15f)
         tv.text = text
-        tv.setTextColor(0xFFB42318.toInt())
+        tv.setTextColor(0xFFEF4444.toInt())
         tv.setPadding(28, 20, 28, 20)
         tv.setBackgroundResource(R.drawable.assistant_bubble)
         tv.maxWidth = (resources.displayMetrics.widthPixels * 0.82f).toInt()
@@ -518,7 +518,7 @@ class MainActivity : Activity() {
             val btn = Button(this)
             btn.text = "Retry"
             btn.textSize = 13f
-            btn.setTextColor(0xFF34363B.toInt())
+            btn.setTextColor(0xFF0F172A.toInt())
             btn.setBackgroundResource(R.drawable.btn_violet)
             btn.setPadding((density * 14).toInt(), (density * 6).toInt(), (density * 14).toInt(), (density * 6).toInt())
             btn.minWidth = 0
@@ -555,7 +555,7 @@ class MainActivity : Activity() {
         val tv = TextView(this)
         tv.setTextSize(16f)
         tv.text = text
-        tv.setTextColor(0xFF202124.toInt())
+        tv.setTextColor(0xFF0F172A.toInt())
         tv.setPadding(28, 20, 28, 20)
         tv.setBackgroundResource(if (isUser) R.drawable.user_bubble else R.drawable.assistant_bubble)
         if (isUser) {

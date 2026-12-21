@@ -32,7 +32,7 @@ class SplashActivity : Activity() {
             // Show the error from the last run, then go on when the user taps.
             try {
                 AlertDialog.Builder(this)
-                    .setTitle("AXL closed with an error")
+                    .setTitle("AXL AGL closed with an error")
                     .setMessage(lastCrash)
                     .setCancelable(false)
                     .setPositiveButton("Continue") { _, _ -> openChat.run() }

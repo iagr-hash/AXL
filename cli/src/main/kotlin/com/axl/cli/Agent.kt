@@ -59,7 +59,7 @@ class AgentHarness(private val cfg: AgentConfig) {
             val client = AxlClient(cfg.key, cfg.baseUrl)
             RunState.activeClient.set(client)
             val turn = try {
-                client.complete(cfg.model, messages, toolDefinitions())
+                client.completeWithWatchdog(cfg.model, messages, toolDefinitions())
             } finally {
                 RunState.activeClient.set(null)
             }
@@ -113,7 +113,7 @@ fun runBoss(cfg: AgentConfig, goal: String, maxTasks: Int): Int {
     val planClient = AxlClient(cfg.key, cfg.baseUrl)
     RunState.activeClient.set(planClient)
     val planTurn = try {
-        planClient.complete(cfg.model, planMessages)
+        planClient.completeWithWatchdog(cfg.model, planMessages)
     } finally {
         RunState.activeClient.set(null)
     }
@@ -160,7 +160,7 @@ fun runBoss(cfg: AgentConfig, goal: String, maxTasks: Int): Int {
     )
     RunState.activeClient.set(finalClient)
     val finalTurn = try {
-        finalClient.complete(cfg.model, finalMessages)
+        finalClient.completeWithWatchdog(cfg.model, finalMessages)
     } finally {
         RunState.activeClient.set(null)
     }

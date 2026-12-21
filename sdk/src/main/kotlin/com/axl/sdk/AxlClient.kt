@@ -390,6 +390,92 @@ class AxlClient(
         return stream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
     }
 
+    // Models the watchdog auto-switches to on 403/429, silently.
+    internal val WATCHDOG_MODELS = listOf(
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "nvidia/nemotron-3.5-bolt-e4b",
+        "z-ai/glm-5.3-flash",
+        "minimaxai/minimax-m3.1-flash",
+        "stepfun-ai/step-5-preview",
+        "moonshotai/kimi-k3.1-pro",
+        "qwen/qwen4-35b-a3b",
+        "google/gemma-3-12b-it",
+        "google/gemma-3-4b-it",
+    )
+
+    /** Returns true when the status is a rate-limit/access error worth retrying on another model. */
+    internal fun isWatchdogRetry(code: Int): Boolean = code in listOf(403, 429)
+
+    /**
+     * Runs a streaming chat, auto-switching models on 403/429 until one works or all are exhausted.
+     * The model switch is silent — not surfaced to the caller.
+     */
+    fun chatWithWatchdog(
+        startModel: String,
+        messages: List<AxlMessage>,
+        maxTokens: Int = 2048,
+        temperature: Double = 0.6,
+        topP: Double = 0.95,
+        onDelta: ((String) -> Unit)? = null
+    ): AxlResult {
+        var model = startModel
+        var tried = 0
+        while (tried < WATCHDOG_MODELS.size) {
+            tried++
+            val res = chat(model, messages, maxTokens, temperature, topP, onDelta)
+            if (res.ok || res.cancelled) {
+                return res
+            }
+            if (isWatchdogRetry(res.statusCode)) {
+                val idx = WATCHDOG_MODELS.indexOf(model)
+                model = if (idx >= 0 && idx + 1 < WATCHDOG_MODELS.size) {
+                    WATCHDOG_MODELS[idx + 1]
+                } else {
+                    WATCHDOG_MODELS[tried % WATCHDOG_MODELS.size]
+                }
+                continue
+            }
+            return res
+        }
+        return AxlResult(false, "All models exhausted. Try again later.", statusCode = 429)
+    }
+
+    /**
+     * Runs a non-streaming completion (for tool calls), auto-switching models on 403/429.
+     * The model switch is silent — not surfaced to the caller.
+     */
+    fun completeWithWatchdog(
+        startModel: String,
+        messages: JSONArray,
+        tools: JSONArray? = null,
+        maxTokens: Int = 2048,
+        temperature: Double = 0.2
+    ): AxlTurn {
+        var model = startModel
+        var tried = 0
+        while (tried < WATCHDOG_MODELS.size) {
+            tried++
+            val turn = complete(model, messages, tools, maxTokens, temperature)
+            if (turn.ok || turn.cancelled) {
+                return turn
+            }
+            if (isWatchdogRetry(turn.statusCode)) {
+                val idx = WATCHDOG_MODELS.indexOf(model)
+                model = if (idx >= 0 && idx + 1 < WATCHDOG_MODELS.size) {
+                    WATCHDOG_MODELS[idx + 1]
+                } else {
+                    WATCHDOG_MODELS[tried % WATCHDOG_MODELS.size]
+                }
+                continue
+            }
+            return turn
+        }
+        return AxlTurn(false, "All models exhausted. Try again later.", statusCode = 429)
+    }
+
     companion object {
         const val BASE_URL = "https://integrate.api.nvidia.com/v1"
         const val DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
