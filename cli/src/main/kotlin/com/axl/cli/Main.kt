@@ -152,7 +152,7 @@ fun main(args: Array<String>) {
                 return
             }
             val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
-            val cfg = AgentConfig(key, model, baseUrl, File(System.getProperty("user.dir")), opts.maxSteps)
+            val cfg = AgentConfig(key, model, baseUrl, File(System.getProperty("user.dir") ?: "."), opts.maxSteps)
             val outcome = AgentHarness(cfg).run(task)
             if (outcome.cancelled) {
                 exitProcess(130)
@@ -177,7 +177,7 @@ fun main(args: Array<String>) {
                 return
             }
             val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
-            val cfg = AgentConfig(key, model, baseUrl, File(System.getProperty("user.dir")), opts.maxSteps)
+            val cfg = AgentConfig(key, model, baseUrl, File(System.getProperty("user.dir") ?: "."), opts.maxSteps)
             exitProcess(runBoss(cfg, goal, opts.maxTasks))
         }
         "completion" -> {
