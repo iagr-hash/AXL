@@ -157,7 +157,7 @@ class MainActivity : Activity() {
         CrashGuard.install(applicationContext)
 
         // Start embedded Linux + all three agents in background service
-        EmbeddedLinuxService.start(this)
+        try { EmbeddedLinuxService.start(this) } catch (ignored: Throwable) {}
 
         try {
             setContentView(R.layout.activity_main)
