@@ -18,10 +18,16 @@ Build the current app source with `./gradlew :app:assembleDebug`, then install `
 
 Requirements: JDK 17.
 
-To make `axl` available from new terminals:
+To make `axl` available from new terminals on Linux or macOS:
 
 ```bash
 ./install-cli.sh
+```
+
+One-line install (downloads `dist/axl-cli.zip`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iagr-hash/AXL/gh-pages/install-cli.sh | sh
 ```
 
 On Windows, run `.\install-cli.ps1` in PowerShell. Both installers put AXL on your user PATH; open a new terminal, then run:
