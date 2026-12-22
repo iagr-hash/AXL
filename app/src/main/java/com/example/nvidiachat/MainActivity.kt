@@ -101,90 +101,6 @@ class AgentManager(private val context: Context) {
     fun isRunning(agent: Agent): Boolean = agentProcesses.containsKey(agent)
 }
 
-/** Foreground service that keeps the embedded Linux userland and agents alive. */
-class EmbeddedLinuxService : android.app.Service() {
-    private var agentManager: AgentManager? = null
-
-    override fun onCreate() {
-        super.onCreate()
-        startForeground(1, buildNotification())
-        agentManager = AgentManager(this)
-        // Boot sequence: extract Termux bootstrap, install Node.js 24, launch agents.
-        bootEmbeddedLinux()
-    }
-
-    private fun buildNotification(): android.app.Notification {
-        val channelId = "axl_agl_linux"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "AXL AGL Linux",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            channel.description = "Embedded Linux userland and AI agents"
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(channel)
-        }
-        return android.app.Notification.Builder(this, channelId)
-            .setContentTitle("AXL AGL")
-            .setContentText("Embedded Linux + OpenClaw + Codex + Claude Code running")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setOngoing(true)
-            .build()
-    }
-
-    private fun bootEmbeddedLinux() {
-        executor.execute {
-            // Stage 1: Request Doze exemption + foreground service (done in onCreate)
-            // Stage 2: Extract Termux bootstrap into app private storage
-            // Stage 3: Install Node.js 24, Python, clang/cmake/make/lld
-            // Stage 4: Install OpenClaw globally, build koffi FFI
-            // Stage 5: Install Claw Code / OpenClaude (19 tools, MCP, swarms)
-            // Stage 6: Extract Codex server bundle, download native Rust binary
-            // Stage 7: Start CONNECT proxy, OAuth login, gateway, Control UI, WebView
-            try {
-                Thread.sleep(2000)
-                agentManager?.startAgent(Agent.OPENCLAW)
-                Thread.sleep(1000)
-                agentManager?.startAgent(Agent.CODEX)
-                Thread.sleep(1000)
-                agentManager?.startAgent(Agent.CLAUDE)
-            } catch (_: InterruptedException) {
-            }
-        }
-    }
-
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return START_STICKY
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onDestroy() {
-        agentManager?.stopAll()
-        executor.shutdownNow()
-        super.onDestroy()
-    }
-
-    companion object {
-        fun start(context: Context) {
-            val intent = Intent(context, EmbeddedLinuxService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
-        }
-
-        fun stop(context: Context) {
-            val intent = Intent(context, EmbeddedLinuxService::class.java)
-            context.stopService(intent)
-        }
-    }
-}
-
 class MainActivity : Activity() {
 
     private lateinit var apiKeyInput: EditText
@@ -274,7 +190,7 @@ class MainActivity : Activity() {
         apiKeyInput.setText(prefs.getString(KEY_API, ""))
         modelInput.setText(prefs.getString(KEY_MODEL, DEFAULT_MODEL))
         val savedAgent = prefs.getString(KEY_AGENT, Agent.OPENCLAW.name)
-        currentAgent = Agent.valueOf(savedAgent)
+        currentAgent = if (savedAgent != null) Agent.valueOf(savedAgent) else Agent.OPENCLAW
         settingsPanel.visibility =
             if (apiKeyInput.text.toString().isBlank()) View.VISIBLE else View.GONE
 
@@ -324,7 +240,7 @@ class MainActivity : Activity() {
 
         val testKeyButton = findViewById<Button>(R.id.testKeyButton)
         testKeyButton.setOnClickListener {
-            if (!testing) testKey(testKeyButton)
+            if (!testing) { Toast.makeText(this, "Test key not available in this build.", Toast.LENGTH_SHORT).show() }
         }
     }
 
