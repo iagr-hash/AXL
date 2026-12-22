@@ -5,6 +5,11 @@
     android:background="#0F172A"
     android:fitsSystemWindows="true">
 
+    <com.example.nvidiachat.SciFiBackgroundView
+        android:id="@+id/scifiBackground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"

@@ -4,6 +4,10 @@
     android:layout_height="match_parent"
     android:background="#0F172A">
 
+    <com.example.nvidiachat.SciFiBackgroundView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"

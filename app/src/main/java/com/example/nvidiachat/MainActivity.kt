@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var connStatus: TextView
     private lateinit var chatContainer: LinearLayout
     private lateinit var chatScroll: ScrollView
+    private lateinit var scifiBackground: SciFiBackgroundView
     private lateinit var settingsPanel: View
     private var streamBubble: TextView? = null
     private var errorView: View? = null
@@ -63,6 +64,7 @@ class MainActivity : Activity() {
                 return
             }
             pipelineView.setStage(stageIndex)
+            scifiBackground.setActiveTask(STAGES[stageIndex])
             stageIndex = Math.min(stageIndex + 1, STAGES.size - 1)
             mainHandler.postDelayed(this, STAGE_MS)
         }
@@ -98,6 +100,7 @@ class MainActivity : Activity() {
         pipelineView.setStages(STAGES)
         pipelineStatus = findViewById(R.id.pipelineStatus)
         pipelineCard = findViewById(R.id.pipelineCard)
+        scifiBackground = findViewById(R.id.scifiBackground)
         modelValue = findViewById(R.id.modelValue)
         keyValue = findViewById(R.id.keyValue)
         connStatus = findViewById(R.id.connStatus)
@@ -201,6 +204,8 @@ class MainActivity : Activity() {
         }
         saveSettings()
         testing = true
+        scifiBackground.setWorking(true)
+        scifiBackground.setActiveTask("CHECK")
         button.isEnabled = false
         connStatus.text = "TESTING"
         connStatus.setTextColor(0xFF22D3EE.toInt())
@@ -213,6 +218,8 @@ class MainActivity : Activity() {
                     return@post
                 }
                 testing = false
+                scifiBackground.setWorking(false)
+                scifiBackground.setActiveTask("")
                 button.isEnabled = true
                 if (result.ok) {
                     connStatus.text = "KEY OK"
@@ -381,6 +388,8 @@ class MainActivity : Activity() {
         stopButton.isEnabled = true
         stopButton.visibility = View.VISIBLE
         stageIndex = 0
+        scifiBackground.setWorking(true)
+        scifiBackground.setActiveTask(STAGES[0])
         pipelineView.startPipeline()
         pipelineCard.visibility = View.VISIBLE
         mainHandler.removeCallbacks(idleReset)
@@ -423,6 +432,8 @@ class MainActivity : Activity() {
         val wasStopped = result.cancelled
         activeClient = null
         busy = false
+        scifiBackground.setWorking(false)
+        scifiBackground.setActiveTask("")
         sendButton.isEnabled = true
         stopButton.visibility = View.GONE
         mainHandler.removeCallbacks(thinkingTicker)
