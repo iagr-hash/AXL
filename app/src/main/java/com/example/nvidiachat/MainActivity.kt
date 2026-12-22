@@ -240,7 +240,7 @@ class MainActivity : Activity() {
 
         val testKeyButton = findViewById<Button>(R.id.testKeyButton)
         testKeyButton.setOnClickListener {
-            if (!testing) { Toast.makeText(this, "Test key not available in this build.", Toast.LENGTH_SHORT).show() }
+            if (!testing) testKey(testKeyButton)
         }
     }
 
@@ -282,7 +282,51 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // Lets the user pick which AI agent to route to: OpenClaw Gateway, Codex CLI, or Claude Code.
+    // Sends one tiny request to check the key and the selected model.
+    private fun testKey(button: Button) {
+        val apiKey = apiKeyInput.text.toString().trim()
+        if (TextUtils.isEmpty(apiKey)) {
+            settingsPanel.visibility = View.VISIBLE
+            Toast.makeText(this, "Enter your NVIDIA API key first.", Toast.LENGTH_SHORT).show()
+            apiKeyInput.requestFocus()
+            return
+        }
+        var model = modelInput.text.toString().trim()
+        if (TextUtils.isEmpty(model)) {
+            model = DEFAULT_MODEL
+            modelInput.setText(model)
+        }
+        saveSettings()
+        testing = true
+        button.isEnabled = false
+        connStatus.text = "TESTING"
+        connStatus.setTextColor(0xFF22D3EE.toInt())
+        val key = apiKey
+        val modelId = model
+        executor.execute {
+            val result = AxlClient(key).testKey(modelId)
+            mainHandler.post {
+                if (isFinishing || isDestroyed) {
+                    return@post
+                }
+                testing = false
+                button.isEnabled = true
+                if (result.ok) {
+                    connStatus.text = "KEY OK"
+                    connStatus.setTextColor(0xFF22D3EE.toInt())
+                } else if (result.text.startsWith("Bad API key")) {
+                    connStatus.text = "KEY BAD"
+                    connStatus.setTextColor(0xFFF87171.toInt())
+                } else {
+                    connStatus.text = "CHECK"
+                    connStatus.setTextColor(0xFFF87171.toInt())
+                }
+                Toast.makeText(this@MainActivity, result.text, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    // Lets the user pick which AI agent dashboard to open: OpenClaw Gateway, Codex CLI, or Claude Code.
     private fun showAgentPicker() {
         val items = Agent.values().map { "${it.label}  (port ${it.port})" }
         val checked = Agent.values().indexOf(currentAgent)
@@ -433,9 +477,8 @@ class MainActivity : Activity() {
         val messages = historyMessages()
         if (messages.isEmpty()) return
 
-        // Route through the selected agent's local embedded service port.
-        val baseUrl = currentAgent.baseUrl
-        val client = AxlClient(apiKey, baseUrl)
+        // Chat uses the NVIDIA API. The agent picker only selects the local dashboard URL.
+        val client = AxlClient(apiKey)
         activeClient = client
         streamBubble = null
         busy = true
@@ -448,7 +491,7 @@ class MainActivity : Activity() {
         mainHandler.removeCallbacks(idleReset)
         pipelineStatus.text = "RUNNING"
         pipelineStatus.setTextColor(0xFF22D3EE.toInt())
-        connStatus.text = "BUSY — ${currentAgent.label}"
+        connStatus.text = "BUSY"
         mainHandler.removeCallbacks(thinkingTicker)
         mainHandler.post(thinkingTicker)
 
