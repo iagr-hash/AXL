@@ -80,6 +80,7 @@ fun main(args: Array<String>) {
 
     when (command) {
         "help" -> printHelp()
+        "version" -> println("$BRAND CLI $VERSION")
         "auth" -> {
             val given = opts.key ?: opts.rest.firstOrNull()
             if (given.isNullOrBlank()) {
@@ -131,7 +132,7 @@ fun main(args: Array<String>) {
                 return
             }
             val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
-            runOnce(prompt, endpoint.first, model, baseUrl)
+            runOnce(prompt = prompt, key = endpoint.first, baseUrl = baseUrl, model = model)
         }
         "harness", "agent" -> {
             val task = opts.rest.joinToString(" ").trim().ifEmpty { pipedPrompt() ?: "" }
@@ -210,7 +211,7 @@ fun main(args: Array<String>) {
                     return
                 }
                 val model = opts.model ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
-                runOnce(piped, endpoint.first, endpoint.second, model)
+                runOnce(prompt = piped, key = endpoint.first, baseUrl = endpoint.second, model = model)
             } else {
                 startChat(opts, config, providers, endpoint)
             }

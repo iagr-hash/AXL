@@ -28,7 +28,13 @@ axl auth nvapi-your-key
 axl
 ```
 
-`install.sh` also works with `curl -fsSL <url> | sh` when the script sits next to `dist/axl-cli.zip`, or pass the archive path: `sh install.sh /path/to/axl-cli.zip`. It checks that Java 17 or newer is present and tells you what to install when it is missing.
+One-line install on any Linux or macOS computer with Java 17 or newer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iagr-hash/AXL/gh-pages/install-cli.sh | sh
+```
+
+The script downloads `dist/axl-cli.zip` from the project page and installs `axl` in `~/.local/bin`. You can also pass a local archive: `sh install.sh /path/to/axl-cli.zip`. It checks that Java 17 or newer is present and tells you what to install when it is missing.
 
 The key is also read from the `NVIDIA_API_KEY` environment variable or the `--key` flag. The config file is `~/.config/axl/config.properties` and only the owner can read it.
 

@@ -1,19 +1,42 @@
 #!/usr/bin/env sh
 # AXL AGL CLI installer for Linux and macOS.
-# Usage: ./install.sh [path-to-axl-cli.zip]
-# Or:    curl -fsSL <url-to-install.sh> | sh -s -- [path-to-axl-cli.zip]
+# Local:  ./install.sh [path-to-axl-cli.zip]
+# Remote: curl -fsSL https://raw.githubusercontent.com/iagr-hash/AXL/gh-pages/install-cli.sh | sh
 set -eu
 
+DEFAULT_URL="https://iagr-hash.github.io/AXL/dist/axl-cli.zip"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd || pwd)
-ARCHIVE="${1:-$SCRIPT_DIR/dist/axl-cli.zip}"
 INSTALL_ROOT="${AXL_HOME:-$HOME/.local/share/axl}"
 BIN_DIR="${AXL_BIN:-$HOME/.local/bin}"
 LAUNCHER="$INSTALL_ROOT/axl/bin/axl"
 
-if [ ! -f "$ARCHIVE" ]; then
-    echo "AXL CLI archive not found: $ARCHIVE" >&2
-    echo "Run this script from the project folder, or pass the path to axl-cli.zip." >&2
-    exit 1
+TMP_DIR=""
+ARCHIVE=""
+if [ -n "${1:-}" ]; then
+    ARCHIVE="$1"
+elif [ -f "$SCRIPT_DIR/dist/axl-cli.zip" ]; then
+    ARCHIVE="$SCRIPT_DIR/dist/axl-cli.zip"
+fi
+
+if [ -n "$ARCHIVE" ]; then
+    if [ ! -f "$ARCHIVE" ]; then
+        echo "AXL CLI archive not found: $ARCHIVE" >&2
+        exit 1
+    fi
+else
+    TMP_DIR=$(mktemp -d)
+    trap 'rm -rf "$TMP_DIR"' EXIT
+    ARCHIVE="$TMP_DIR/axl-cli.zip"
+    URL="${AXL_CLI_URL:-$DEFAULT_URL}"
+    echo "Downloading AXL CLI from $URL ..."
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 3 --connect-timeout 30 "$URL" -o "$ARCHIVE"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q --tries=3 --timeout=30 "$URL" -O "$ARCHIVE"
+    else
+        echo "curl or wget is required to download the AXL CLI." >&2
+        exit 1
+    fi
 fi
 
 JAVA_BIN=""
@@ -26,6 +49,7 @@ if [ -z "$JAVA_BIN" ]; then
     echo "Java 17 or newer is required. Install a JDK, then run this script again." >&2
     echo "Debian/Ubuntu: sudo apt install openjdk-17-jre-headless" >&2
     echo "Fedora:        sudo dnf install java-17-openjdk-headless" >&2
+    echo "Arch:          sudo pacman -S jre17-openjdk-headless" >&2
     echo "macOS:         brew install openjdk@17" >&2
     exit 1
 fi
@@ -41,7 +65,6 @@ mkdir -p "$INSTALL_ROOT" "$BIN_DIR"
 if command -v unzip >/dev/null 2>&1; then
     unzip -q "$ARCHIVE" -d "$INSTALL_ROOT"
 else
-    "$JAVA_BIN" -version >/dev/null 2>&1
     (cd "$INSTALL_ROOT" && "$(dirname "$JAVA_BIN")/jar" xf "$ARCHIVE")
 fi
 if [ ! -f "$LAUNCHER" ]; then
@@ -61,7 +84,6 @@ exec "$LAUNCHER" "\$@"
 EOF
 chmod +x "$BIN_DIR/axl"
 
-# Add the bin folder to PATH in the shell rc files when it is missing there.
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
     *)
