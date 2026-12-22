@@ -61,8 +61,7 @@ class EmbeddedLinuxService : Service() {
                 agentManager?.startAgent(Agent.CODEX)
                 Thread.sleep(1000)
                 agentManager?.startAgent(Agent.CLAUDE)
-            } catch (_: InterruptedException) {
-            }
+            } catch (_: Throwable) {}
         }
     }
 
