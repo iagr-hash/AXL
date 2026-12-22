@@ -24,6 +24,7 @@ import com.axl.sdk.AxlMessage
 import com.axl.sdk.AxlResult
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -54,6 +55,8 @@ class MainActivity : Activity() {
     private var busy = false
     private var stageIndex = 0
     private var testing = false
+    private var agentMode = true
+    private val agentSteps = ArrayList<String>()
 
     @Volatile
     private var activeClient: AxlClient? = null
@@ -154,6 +157,20 @@ class MainActivity : Activity() {
         val settingsButton = findViewById<Button>(R.id.settingsButton)
         settingsButton.setOnClickListener {
             settingsPanel.visibility = if (settingsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+
+        val agentButton = findViewById<Button>(R.id.agentButton)
+        agentMode = prefs.getBoolean(KEY_AGENT, true)
+        updateAgentButton(agentButton)
+        agentButton.setOnClickListener {
+            agentMode = !agentMode
+            prefs.edit().putBoolean(KEY_AGENT, agentMode).apply()
+            updateAgentButton(agentButton)
+            Toast.makeText(
+                this,
+                if (agentMode) "Agent ON: real file and shell tools." else "Agent OFF: chat only.",
+                Toast.LENGTH_SHORT
+            ).show()
         }
 
         val modelsButton = findViewById<Button>(R.id.modelsButton)
@@ -350,7 +367,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Could not build the request.", Toast.LENGTH_SHORT).show()
             return
         }
-        startRequest(apiKey, model)
+        startRequest(apiKey, model, text)
     }
 
     // Sends the same request again after a network error. The user message is still in history.
@@ -372,10 +389,59 @@ class MainActivity : Activity() {
         }
         saveSettings()
         clearError()
-        startRequest(apiKey, model)
+        var lastUser = ""
+        for (i in history.length() - 1 downTo 1) {
+            val item = history.optJSONObject(i) ?: continue
+            if (item.optString("role", "") == "user") {
+                lastUser = item.optString("content", "")
+                break
+            }
+        }
+        startRequest(apiKey, model, lastUser)
     }
 
-    private fun startRequest(apiKey: String, model: String) {
+    private fun updateAgentButton(button: Button) {
+        button.text = if (agentMode) "Agent ON" else "Agent OFF"
+        button.setTextColor(if (agentMode) 0xFF22D3EE.toInt() else 0xFF94A3B8.toInt())
+    }
+
+    // Past chat lines for the agent context. Leaves out the current user line.
+    private fun historyPairs(): List<Pair<String, String>> {
+        val list = ArrayList<Pair<String, String>>()
+        val end = history.length() - 1
+        val start = Math.max(1, end - 8)
+        for (i in start until end) {
+            val item = history.optJSONObject(i) ?: continue
+            val role = item.optString("role", "user")
+            val content = item.optString("content", "")
+            if (content.isNotEmpty()) {
+                list.add(role to content)
+            }
+        }
+        return list
+    }
+
+    // Shows the real tool step in the pipeline card and in the background.
+    private fun onAgentEvent(event: AgentEvent) {
+        if (!busy) {
+            return
+        }
+        scifiBackground.setActiveTask(event.label)
+        pipelineStatus.text = event.label
+        if (event.kind == "tool") {
+            val detail = event.detail.trim().ifEmpty { event.label }
+            var block = detail
+            if (block.length > 18) {
+                block = block.substring(0, 17) + "\u2026"
+            }
+            agentSteps.add(block)
+            val shown = agentSteps.takeLast(5)
+            pipelineView.setStages(shown.toTypedArray())
+            pipelineView.setStage(shown.size - 1)
+        }
+    }
+
+    private fun startRequest(apiKey: String, model: String, task: String) {
         val messages = historyMessages()
         if (messages.isEmpty()) {
             return
@@ -388,25 +454,63 @@ class MainActivity : Activity() {
         stopButton.isEnabled = true
         stopButton.visibility = View.VISIBLE
         stageIndex = 0
+        agentSteps.clear()
         scifiBackground.setWorking(true)
-        scifiBackground.setActiveTask(STAGES[0])
+        mainHandler.removeCallbacks(idleReset)
+        pipelineView.setStages(if (agentMode) arrayOf("THINK") else STAGES)
+        scifiBackground.setActiveTask(if (agentMode) "THINK" else STAGES[0])
         pipelineView.startPipeline()
         pipelineCard.visibility = View.VISIBLE
-        mainHandler.removeCallbacks(idleReset)
-        pipelineStatus.text = "RUNNING"
+        pipelineStatus.text = if (agentMode) "THINK" else "RUNNING"
         pipelineStatus.setTextColor(0xFF366F5D.toInt())
         connStatus.text = "BUSY"
         mainHandler.removeCallbacks(thinkingTicker)
-        mainHandler.post(thinkingTicker)
 
-        executor.execute {
-            val result = client.chat(model, messages, onDelta = { postStream(it) })
-            mainHandler.post {
-                if (!isFinishing && !isDestroyed) {
-                    onReply(result)
+        if (agentMode) {
+            // Real agent run: file edits and shell commands in the app workspace.
+            val workDir = File(filesDir, "workspace")
+            workDir.mkdirs()
+            val past = historyPairs()
+            val userTask = task.ifEmpty { lastUserText() }
+            executor.execute {
+                val outcome = AgentRunner(client, model, workDir).run(
+                    past, userTask,
+                    onEvent = { event ->
+                        mainHandler.post {
+                            if (!isFinishing && !isDestroyed) {
+                                onAgentEvent(event)
+                            }
+                        }
+                    }
+                )
+                val result = AxlResult(outcome.ok, outcome.text, outcome.cancelled, outcome.retryable)
+                mainHandler.post {
+                    if (!isFinishing && !isDestroyed) {
+                        onReply(result)
+                    }
+                }
+            }
+        } else {
+            mainHandler.post(thinkingTicker)
+            executor.execute {
+                val result = client.chat(model, messages, onDelta = { postStream(it) })
+                mainHandler.post {
+                    if (!isFinishing && !isDestroyed) {
+                        onReply(result)
+                    }
                 }
             }
         }
+    }
+
+    private fun lastUserText(): String {
+        for (i in history.length() - 1 downTo 1) {
+            val item = history.optJSONObject(i) ?: continue
+            if (item.optString("role", "") == "user") {
+                return item.optString("content", "")
+            }
+        }
+        return ""
     }
 
     // List of chat messages for the SDK call.
@@ -620,6 +724,7 @@ class MainActivity : Activity() {
         private const val KEY_API = "api_key"
         private const val KEY_MODEL = "model"
         private const val KEY_SAVED = "saved_history"
+        private const val KEY_AGENT = "agent_mode"
         private const val MAX_HISTORY = 20
 
         // Small task blocks shown while the reply loads.

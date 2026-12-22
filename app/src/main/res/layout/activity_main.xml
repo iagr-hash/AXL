@@ -86,10 +86,15 @@
         </LinearLayout>
 
         <!-- Chat actions -->
-        <LinearLayout
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
+            android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -136,7 +141,23 @@
                 android:textColor="#F8FAFC"
                 android:textSize="13sp"
                 android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/agentButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="#1E293B"
+                android:minWidth="0dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:stateListAnimator="@null"
+                android:text="Agent ON"
+                android:textColor="#22D3EE"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
+        </HorizontalScrollView>
 
         <!-- Settings card -->
         <LinearLayout
