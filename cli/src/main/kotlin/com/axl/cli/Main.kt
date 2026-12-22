@@ -264,13 +264,13 @@ private fun runOnce(prompt: String, key: String, model: String, baseUrl: String)
 }
 
 private fun startChat(opts: Options, key: String, config: Properties, baseUrl: String) {
-    val session = opts.session?.trim()?.ifEmpty { null } ?: DEFAULT_SESSION
+    var session = opts.session?.trim()?.ifEmpty { null } ?: DEFAULT_SESSION
     val saved = loadSession(session)
     var model = opts.model ?: saved?.first ?: config.getProperty("model") ?: AxlClient.DEFAULT_MODEL
     var currentBaseUrl = baseUrl
     var currentKey = key
 
-    val providers = loadProviders()
+    val providers = loadProviders().toMutableList()
     var providerIdx = providers.indexOfFirst { it.baseUrl == currentBaseUrl }
     if (providerIdx < 0) providerIdx = 0
     currentBaseUrl = providers[providerIdx].baseUrl
@@ -382,9 +382,10 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
             continue
         }
         if (text == "/skills" || text.startsWith("/skills ")) {
-            val parts = text.removePrefix("/skills").trim().split(limit = 2)
-            val cmd = parts.firstOrNull() ?: ""
-            val rest = parts.getOrNull(1) ?: ""
+            val payload = text.removePrefix("/skills").trim()
+            val firstSpace = payload.indexOf(' ')
+            val cmd = if (firstSpace >= 0) payload.substring(0, firstSpace) else payload
+            val rest = if (firstSpace >= 0) payload.substring(firstSpace + 1).trim() else ""
             when (cmd) {
                 "", "list" -> {
                     val skills = listSkills()
@@ -463,9 +464,9 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
                 }
                 continue
             }
-            val kv = arg.split(limit = 2)
-            val k = kv.firstOrNull() ?: ""
-            val v = kv.getOrNull(1) ?: ""
+            val firstSpace = arg.indexOf(' ')
+            val k = if (firstSpace >= 0) arg.substring(0, firstSpace) else arg
+            val v = if (firstSpace >= 0) arg.substring(firstSpace + 1).trim() else ""
             if (k.isEmpty()) {
                 println("Usage: /agents <key> <value>")
                 continue
@@ -496,9 +497,10 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
             continue
         }
         if (text == "/provider" || text.startsWith("/provider ")) {
-            val parts = text.removePrefix("/provider").trim().split(limit = 2)
-            val cmd = parts.firstOrNull() ?: ""
-            val rest = parts.getOrNull(1) ?: ""
+            val payload = text.removePrefix("/provider").trim()
+            val firstSpace = payload.indexOf(' ')
+            val cmd = if (firstSpace >= 0) payload.substring(0, firstSpace) else payload
+            val rest = if (firstSpace >= 0) payload.substring(firstSpace + 1).trim() else ""
             when (cmd) {
                 "", "list" -> {
                     println("Providers:")
@@ -507,10 +509,10 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
                     }
                 }
                 "add" -> {
-                    val kv = rest.split(limit = 3)
-                    val name = kv.firstOrNull() ?: ""
-                    val url = kv.getOrNull(1) ?: ""
-                    val apiKey = kv.getOrNull(2)?.trim().ifEmpty { null }
+                    val tokens = rest.split(" ".toRegex(), limit = 3)
+                    val name = if (tokens.isNotEmpty()) tokens[0] else ""
+                    val url = if (tokens.size > 1) tokens[1].trim() else ""
+                    val apiKey = if (tokens.size > 2) tokens[2].trim().takeIf { it.isNotEmpty() } else null
                     if (name.isEmpty() || url.isEmpty()) {
                         println("Usage: /provider add <name> <base-url> [api-key]")
                     } else {
@@ -576,6 +578,7 @@ private fun startChat(opts: Options, key: String, config: Properties, baseUrl: S
         print("ai>  ")
         System.out.flush()
         partial.set("")
+        val printer = StreamPrinter()
         val client = AxlClient(currentKey, currentBaseUrl)
         val res = client.chatWithWatchdog(model, messages, onDelta = {
             partial.set(it)
