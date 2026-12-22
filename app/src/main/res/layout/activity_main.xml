@@ -316,6 +316,30 @@
                 android:padding="2dp" />
         </ScrollView>
 
+        <!-- Agent WebView (OpenClaw dashboard / Codex UI / Claude Code) -->
+        <WebView
+            android:id="@+id/agentWebView"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/webToggleButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="#1E293B"
+            android:minWidth="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:stateListAnimator="@null"
+            android:text="Agent UI"
+            android:textColor="#22D3EE"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
         <!-- Input -->
         <LinearLayout
             android:layout_width="match_parent"
