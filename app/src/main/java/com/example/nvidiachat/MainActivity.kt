@@ -27,6 +27,12 @@ import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+enum class Agent(val label: String, val port: Int, val description: String) {
+    OPENCLAW("OpenClaw Gateway", 18789, "Model routing & provider abstraction"),
+    CODEX("Codex CLI", 18923, "Autonomous coding agent with file/shell tools"),
+    CLAUDE("Claude Code (OpenClaude)", 18924, "19 tools, MCP, multi-agent swarms")
+}
+
 class MainActivity : Activity() {
 
     private lateinit var apiKeyInput: EditText
@@ -45,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var settingsPanel: View
     private var streamBubble: TextView? = null
     private var errorView: View? = null
+    private lateinit var agentButton: Button
 
     private lateinit var prefs: SharedPreferences
     private val history = JSONArray()
@@ -53,6 +60,7 @@ class MainActivity : Activity() {
     private var busy = false
     private var stageIndex = 0
     private var testing = false
+    private var currentAgent: Agent = Agent.OPENCLAW
 
     @Volatile
     private var activeClient: AxlClient? = null
@@ -108,6 +116,8 @@ class MainActivity : Activity() {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         apiKeyInput.setText(prefs.getString(KEY_API, ""))
         modelInput.setText(prefs.getString(KEY_MODEL, DEFAULT_MODEL))
+        val savedAgent = prefs.getString(KEY_AGENT, Agent.OPENCLAW.name)
+        currentAgent = Agent.valueOf(savedAgent)
         settingsPanel.visibility =
             if (apiKeyInput.text.toString().isBlank()) View.VISIBLE else View.GONE
 
@@ -156,6 +166,11 @@ class MainActivity : Activity() {
         val modelsButton = findViewById<Button>(R.id.modelsButton)
         modelsButton.setOnClickListener { showModelPicker() }
 
+        val agentButton = findViewById<Button>(R.id.agentButton)
+        this.agentButton = agentButton
+        updateAgentButtonText()
+        agentButton.setOnClickListener { showAgentPicker() }
+
         val testKeyButton = findViewById<Button>(R.id.testKeyButton)
         testKeyButton.setOnClickListener {
             if (!testing) {
@@ -183,6 +198,27 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    // Lets the user pick which AI agent to route to: OpenClaw Gateway, Codex CLI, or Claude Code.
+    private fun showAgentPicker() {
+        val items = Agent.values().map { it.label }
+        val checked = Agent.values().indexOf(currentAgent)
+        AlertDialog.Builder(this)
+            .setTitle("AI Agent")
+            .setSingleChoiceItems(items.toTypedArray(), checked) { dialog, which ->
+                currentAgent = Agent.values()[which]
+                saveSettings()
+                updateAgentButtonText()
+                dialog.dismiss()
+                Toast.makeText(this, "Agent: ${currentAgent.label} (port ${currentAgent.port})", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun updateAgentButtonText() {
+        agentButton.text = "Agent: ${currentAgent.label}"
     }
 
     // Sends one tiny request to check the key and the selected model.
@@ -302,6 +338,7 @@ class MainActivity : Activity() {
         prefs.edit()
             .putString(KEY_API, apiKeyInput.text.toString().trim())
             .putString(KEY_MODEL, modelInput.text.toString().trim())
+            .putString(KEY_AGENT, currentAgent.name)
             .apply()
     }
 
@@ -608,6 +645,7 @@ class MainActivity : Activity() {
         private const val PREFS = "chat_prefs"
         private const val KEY_API = "api_key"
         private const val KEY_MODEL = "model"
+        private const val KEY_AGENT = "agent"
         private const val KEY_SAVED = "saved_history"
         private const val MAX_HISTORY = 20
 
