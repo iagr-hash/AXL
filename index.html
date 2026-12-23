@@ -111,10 +111,11 @@
             <div class="install-card">
                 <h3>Linux / macOS</h3>
                 <pre><code>curl -fsSL https://raw.githubusercontent.com/iagr-hash/AXL/gh-pages/install-cli.sh | sh</code></pre>
-                <p style="color: #94A3B8; margin-top: 10px;">Then open a new terminal:</p>
+                <p style="color: #94A3B8; margin-top: 10px;">If Java 17 is missing, the installer downloads a private Java 17 runtime for you. Then open a new terminal:</p>
                 <pre><code>export PATH="$HOME/.local/bin:$PATH"
 axl auth nvapi-your-key
 axl</code></pre>
+                <p style="color: #94A3B8; margin-top: 10px;"><code>axl</code> opens a full-screen terminal UI like OpenCode: header bar, scrolling chat pane, input box, status line, slash-command menu and a model picker. Use <code>axl --plain</code> for the simple line prompt.</p>
             </div>
         </div>
 
@@ -167,7 +168,7 @@ axl</code></pre>
         <div class="section">
             <h2>Features</h2>
             <ul>
-                <li><strong>Auto model watchdog</strong> — silently switches models on 403/429 rate-limit errors</li>
+                <li><strong>Full-screen terminal UI (CLI 2.2)</strong> — header bar, streaming chat pane, input box, slash-command menu, filterable model and session pickers</li>
                 <li><strong>Multiple providers</strong> — NVIDIA default, add OpenAI-compatible endpoints</li>
                 <li><strong>Saved sessions</strong> — chat history persists across restarts</li>
                 <li><strong>Agent harness</strong> — <code>axl harness "task"</code> runs autonomous agents with file/shell tools</li>

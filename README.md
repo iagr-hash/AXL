@@ -37,7 +37,7 @@ axl auth nvapi-your-key
 axl
 ```
 
-Typing `axl` starts the interactive chat. To build the CLI distribution from source instead, run `./gradlew :cli:installDist`; its launcher is written to `cli/build/install/axl/bin/axl`.
+Typing `axl` starts the full-screen interactive UI (CLI 2.2): header bar, scrolling chat pane, input box, status line, slash-command menu with Tab completion, and filterable `/models` and `/sessions` pickers. Use `axl --plain` for the line prompt. To build the CLI distribution from source instead, run `./gradlew :cli:installDist`; its launcher is written to `cli/build/install/axl/bin/axl`.
 
 The key is also read from the `NVIDIA_API_KEY` environment variable or the `--key` flag. The config file is `~/.config/axl/config.properties` and only the owner can read it.
 
