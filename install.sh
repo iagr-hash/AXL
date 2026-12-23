@@ -39,25 +39,68 @@ else
     fi
 fi
 
+javac_version() {
+    "$1" -version 2>&1 | sed -n 's/.*version "\([0-9][0-9]*\).*/\1/p' | head -n 1
+}
 JAVA_BIN=""
 if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
     JAVA_BIN="$JAVA_HOME/bin/java"
 elif command -v java >/dev/null 2>&1; then
     JAVA_BIN=$(command -v java)
 fi
-if [ -z "$JAVA_BIN" ]; then
-    echo "Java 17 or newer is required. Install a JDK, then run this script again." >&2
-    echo "Debian/Ubuntu: sudo apt install openjdk-17-jre-headless" >&2
-    echo "Fedora:        sudo dnf install java-17-openjdk-headless" >&2
-    echo "Arch:          sudo pacman -S jre17-openjdk-headless" >&2
-    echo "macOS:         brew install openjdk@17" >&2
-    exit 1
+if [ -n "$JAVA_BIN" ]; then
+    JAVA_MAJOR=$(javac_version "$JAVA_BIN")
+    if [ -n "$JAVA_MAJOR" ] && [ "$JAVA_MAJOR" -ge 17 ]; then
+        :
+    else
+        echo "Found Java $JAVA_MAJOR at $JAVA_BIN. Java 17 or newer is required." >&2
+        JAVA_BIN=""
+    fi
 fi
-JAVA_MAJOR=$("$JAVA_BIN" -version 2>&1 | sed -n 's/.*version "\([0-9][0-9]*\).*/\1/p' | head -n 1)
-if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 17 ]; then
-    echo "Java 17 or newer is required. Found: $("$JAVA_BIN" -version 2>&1 | head -n 1)" >&2
-    echo "Install a JDK 17 or newer, then run this script again." >&2
-    exit 1
+
+# No usable Java: download a private Temurin 17 JRE into the user's home.
+JRE_DIR="${AXL_JRE_HOME:-$HOME/.local/share/axl-jre}"
+if [ -z "$JAVA_BIN" ] && [ -x "$JRE_DIR/bin/java" ]; then
+    JAVA_BIN="$JRE_DIR/bin/java"
+fi
+if [ -z "$JAVA_BIN" ]; then
+    OS_NAME=$(uname -s 2>/dev/null || echo unknown)
+    ARCH_NAME=$(uname -m 2>/dev/null || echo unknown)
+    case "$ARCH_NAME" in
+        x86_64|amd64) JRE_ARCH="x64" ;;
+        aarch64|arm64) JRE_ARCH="aarch64" ;;
+        *) JRE_ARCH="" ;;
+    esac
+    if [ "$OS_NAME" != "Linux" ] || [ -z "$JRE_ARCH" ]; then
+        echo "Java 17 or newer is required, and no automatic download is available for $OS_NAME/$ARCH_NAME." >&2
+        echo "Install Java 17 or newer, then run this script again." >&2
+        echo "macOS: brew install openjdk@17" >&2
+        exit 1
+    fi
+    JRE_URL="${AXL_JRE_URL:-https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.13%2B11/OpenJDK17U-jre_${JRE_ARCH}_linux_hotspot_17.0.13_11.tar.gz}"
+    echo "Java 17 not found. Downloading a private Java runtime from $JRE_URL ..."
+    JRE_TMP=$(mktemp -d)
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 3 --connect-timeout 30 "$JRE_URL" -o "$JRE_TMP/jre.tar.gz"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q --tries=3 --timeout=30 "$JRE_URL" -O "$JRE_TMP/jre.tar.gz"
+    else
+        echo "curl or wget is required to download Java." >&2
+        exit 1
+    fi
+    rm -rf "$JRE_DIR"
+    mkdir -p "$JRE_DIR"
+    if ! tar -xzf "$JRE_TMP/jre.tar.gz" -C "$JRE_DIR" --strip-components=1; then
+        echo "Could not unpack the Java runtime." >&2
+        rm -rf "$JRE_TMP"
+        exit 1
+    fi
+    rm -rf "$JRE_TMP"
+    JAVA_BIN="$JRE_DIR/bin/java"
+    if [ ! -x "$JAVA_BIN" ]; then
+        echo "The Java runtime was not installed correctly: $JAVA_BIN" >&2
+        exit 1
+    fi
 fi
 
 rm -rf "$INSTALL_ROOT"
