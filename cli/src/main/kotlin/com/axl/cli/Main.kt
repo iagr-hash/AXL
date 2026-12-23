@@ -9,13 +9,14 @@ import java.util.Properties
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
-private const val VERSION = "2.1"
-private const val BRAND = "AXL AGL"
-private const val SYSTEM_PROMPT = "You are a helpful assistant. Give short, clear answers."
-private const val MAX_MESSAGES = 20
-private const val DEFAULT_SESSION = "default"
+internal const val VERSION = "2.2"
+internal const val BRAND = "AXL AGL"
+internal const val SYSTEM_PROMPT = "You are a helpful assistant. Give short, clear answers."
+internal const val MAX_MESSAGES = 20
+internal const val DEFAULT_SESSION = "default"
 
-private class Options {
+internal class Options {
+    var plain = false
     var model: String? = null
     var key: String? = null
     var baseUrl: String? = null
@@ -56,6 +57,7 @@ fun main(args: Array<String>) {
             "-s", "--session" -> if (i + 1 < args.size) opts.session = args[++i]
             "--max-tasks" -> if (i + 1 < args.size) args[++i].toIntOrNull()?.let { opts.maxTasks = it.coerceIn(1, 20) }
             "--steps" -> if (i + 1 < args.size) args[++i].toIntOrNull()?.let { opts.maxSteps = it.coerceIn(1, 50) }
+            "--plain" -> opts.plain = true
             else -> if (command.isEmpty() && !a.startsWith("-")) command = a else opts.rest.add(a)
         }
         i++
@@ -256,6 +258,25 @@ private fun runOnce(prompt: String, key: String, baseUrl: String, model: String)
 
 // Interactive chat loop with slash commands. The chat state lives here.
 private fun startChat(opts: Options, config: Properties, providers: ProviderStore, endpoint: Pair<String, String>) {
+    val interactive = System.console() != null && System.getenv("TERM") != "dumb" &&
+        !opts.plain && System.getenv("AXL_PLAIN").isNullOrEmpty() && isTty()
+    if (interactive) {
+        TuiChat(opts, config, providers, endpoint).run()
+        return
+    }
+    startPlainChat(opts, config, providers, endpoint)
+}
+
+private fun isTty(): Boolean {
+    return try {
+        val p = ProcessBuilder("/bin/sh", "-c", "[ -t 0 ] && [ -t 1 ]").inheritIO().start()
+        p.waitFor() == 0
+    } catch (_: Exception) {
+        false
+    }
+}
+
+internal fun startPlainChat(opts: Options, config: Properties, providers: ProviderStore, endpoint: Pair<String, String>) {
     val session = opts.session?.trim()?.ifEmpty { null } ?: DEFAULT_SESSION
     val saved = loadSession(session)
     var currentSession = session
@@ -481,7 +502,7 @@ private fun startChat(opts: Options, config: Properties, providers: ProviderStor
 }
 
 // /models lists model IDs. /models <n> or /models <id> picks one.
-private fun handleModels(arg: String, onPick: (String) -> Unit) {
+internal fun handleModels(arg: String, onPick: (String) -> Unit) {
     if (arg.isNotEmpty()) {
         // A number selects from the cached list; anything else is a model ID.
         val n = arg.toIntOrNull()
@@ -524,7 +545,7 @@ private fun printModelList(models: List<String>) {
     }
 }
 
-private fun readModelsCache(): List<String> {
+internal fun readModelsCache(): List<String> {
     val f = modelsCacheFile()
     if (!f.exists()) {
         return emptyList()
@@ -532,7 +553,7 @@ private fun readModelsCache(): List<String> {
     return f.readLines().map { it.trim() }.filter { it.isNotEmpty() }
 }
 
-private fun handleSkills(arg: String) {
+internal fun handleSkills(arg: String) {
     if (arg.isEmpty() || arg == "list") {
         val skills = loadSkills()
         if (skills.isEmpty()) {
@@ -597,7 +618,7 @@ private fun loadSkills(): Map<String, String> {
 }
 
 // AGENTS.md in the working directory. /agents shows it, /agents add appends, /agents clear empties it.
-private fun handleAgents(arg: String, workDir: File) {
+internal fun handleAgents(arg: String, workDir: File) {
     val f = File(workDir, "AGENTS.md")
     when {
         arg.isEmpty() || arg == "show" -> {
@@ -630,7 +651,7 @@ private fun handleAgents(arg: String, workDir: File) {
 }
 
 // Identity is the assistant persona, stored in ~/.config/axl/identity.md.
-private fun handleIdentity(arg: String) {
+internal fun handleIdentity(arg: String) {
     val f = identityFile()
     when {
         arg.isEmpty() || arg == "show" -> {
@@ -676,7 +697,7 @@ private fun handleIdentity(arg: String) {
 }
 
 // UI settings for the terminal: banner and prompt label, stored in the config file.
-private fun handleUi(arg: String) {
+internal fun handleUi(arg: String) {
     val p = loadConfig()
     when {
         arg.isEmpty() || arg == "show" -> {
@@ -707,7 +728,7 @@ private fun handleUi(arg: String) {
 }
 
 // Provider commands. Returns the new (key, baseUrl) when a provider switch happens.
-private fun handleProvider(
+internal fun handleProvider(
     arg: String,
     store: ProviderStore,
     reader: java.io.BufferedReader,
@@ -866,7 +887,7 @@ private fun readSecret(reader: java.io.BufferedReader): String {
 }
 
 // Sessions: list, load, save and delete chat files in ~/.config/axl/sessions.
-private fun handleSessions(
+internal fun handleSessions(
     arg: String,
     currentSession: String,
     currentModel: String,
@@ -941,7 +962,7 @@ private fun handleSessions(
     return null
 }
 
-private fun sessionNames(): List<String> {
+internal fun sessionNames(): List<String> {
     val dir = File(configDir(), "sessions")
     return dir.listFiles { f -> f.isFile && f.name.endsWith(".json") }
         ?.map { it.name.removeSuffix(".json") }
@@ -950,7 +971,7 @@ private fun sessionNames(): List<String> {
 }
 
 // Builds the system prompt from the base prompt, identity, AGENTS.md and skills.
-private fun buildSystemPrompt(workDir: File): String {
+internal fun buildSystemPrompt(workDir: File): String {
     val sb = StringBuilder(SYSTEM_PROMPT)
     val identity = identityFile().takeIf { it.exists() }?.readText()?.trim().orEmpty()
     if (identity.isNotEmpty()) {
@@ -984,7 +1005,7 @@ private class StreamPrinter {
 }
 
 // Named OpenAI-compatible providers, saved in ~/.config/axl/providers.properties.
-private class ProviderStore {
+internal class ProviderStore {
     private val file = File(configDir(), "providers.properties")
     private val props = Properties()
 
@@ -1048,10 +1069,10 @@ private class ProviderStore {
     }
 }
 
-private data class Provider(val name: String, val url: String, val key: String, val model: String)
+internal data class Provider(val name: String, val url: String, val key: String, val model: String)
 
 // Returns (key, baseUrl): flags, env, active provider, then config file.
-private fun resolveEndpoint(opts: Options, config: Properties, providers: ProviderStore): Pair<String, String> {
+internal fun resolveEndpoint(opts: Options, config: Properties, providers: ProviderStore): Pair<String, String> {
     val p = providers.active()?.let { providers.get(it) }
     val key = opts.key
         ?: System.getenv("NVIDIA_API_KEY")
@@ -1065,7 +1086,7 @@ private fun resolveEndpoint(opts: Options, config: Properties, providers: Provid
     return key to baseUrl
 }
 
-private fun stateKey(): String {
+internal fun stateKey(): String {
     val providers = ProviderStore()
     val p = providers.active()?.let { providers.get(it) }
     return p?.key?.takeIf { it.isNotBlank() }
@@ -1074,7 +1095,7 @@ private fun stateKey(): String {
         ?: ""
 }
 
-private fun stateBaseUrl(): String {
+internal fun stateBaseUrl(): String {
     val providers = ProviderStore()
     val p = providers.active()?.let { providers.get(it) }
     return p?.url?.takeIf { it.isNotBlank() }
@@ -1082,18 +1103,18 @@ private fun stateBaseUrl(): String {
         ?: AxlClient.BASE_URL
 }
 
-private fun configDir(): File = File(System.getProperty("user.home"), ".config/axl")
+internal fun configDir(): File = File(System.getProperty("user.home"), ".config/axl")
 
-private fun configFile(): File = File(configDir(), "config.properties")
+internal fun configFile(): File = File(configDir(), "config.properties")
 
-private fun skillsDir(): File = File(configDir(), "skills")
+internal fun skillsDir(): File = File(configDir(), "skills")
 
-private fun identityFile(): File = File(configDir(), "identity.md")
+internal fun identityFile(): File = File(configDir(), "identity.md")
 
-private fun modelsCacheFile(): File = File(configDir(), "models.txt")
+internal fun modelsCacheFile(): File = File(configDir(), "models.txt")
 
 // Saves the model IDs so that shell completion works without a network call.
-private fun saveModelsCache(models: List<String>) {
+internal fun saveModelsCache(models: List<String>) {
     try {
         val f = modelsCacheFile()
         f.parentFile?.mkdirs()
@@ -1108,12 +1129,12 @@ private fun completionScript(shell: String): String? {
     return Options::class.java.getResourceAsStream(name)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
 }
 
-private fun sessionFile(name: String): File {
+internal fun sessionFile(name: String): File {
     val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { DEFAULT_SESSION }
     return File(configDir(), "sessions/$safe.json")
 }
 
-private fun loadSession(name: String): Pair<String?, List<AxlMessage>>? {
+internal fun loadSession(name: String): Pair<String?, List<AxlMessage>>? {
     val f = sessionFile(name)
     if (!f.exists()) {
         return null
@@ -1137,7 +1158,7 @@ private fun loadSession(name: String): Pair<String?, List<AxlMessage>>? {
     }
 }
 
-private fun saveSession(name: String, model: String, messages: List<AxlMessage>) {
+internal fun saveSession(name: String, model: String, messages: List<AxlMessage>) {
     synchronized(messages) {
         try {
             val arr = JSONArray()
@@ -1158,7 +1179,7 @@ private fun saveSession(name: String, model: String, messages: List<AxlMessage>)
     }
 }
 
-private fun restrict(f: File) {
+internal fun restrict(f: File) {
     // Only the owner can read or write the file.
     f.setReadable(false, false)
     f.setReadable(true, true)
@@ -1166,7 +1187,7 @@ private fun restrict(f: File) {
     f.setWritable(true, true)
 }
 
-private fun loadConfig(): Properties {
+internal fun loadConfig(): Properties {
     val p = Properties()
     val f = configFile()
     if (f.exists()) {
@@ -1178,7 +1199,7 @@ private fun loadConfig(): Properties {
     return p
 }
 
-private fun storeConfig(p: Properties) {
+internal fun storeConfig(p: Properties) {
     val f = configFile()
     try {
         f.parentFile?.mkdirs()
@@ -1189,7 +1210,7 @@ private fun storeConfig(p: Properties) {
     }
 }
 
-private fun saveConfig(key: String?, model: String) {
+internal fun saveConfig(key: String?, model: String) {
     val p = loadConfig()
     if (key != null) {
         p.setProperty("api_key", key)
@@ -1211,7 +1232,7 @@ private fun printHelp() {
         $BRAND CLI $VERSION - chat with NVIDIA models from the terminal.
 
         Usage:
-          axl [chat]                Start the interactive chat (AXL AGL UI)
+          axl [chat]                Start the full-screen chat UI (use --plain for line mode)
           echo "prompt" | axl       Send a piped prompt and print the reply
           axl run "prompt"          Send one prompt and print the reply
           axl models                List model IDs from the active provider
@@ -1230,6 +1251,7 @@ private fun printHelp() {
           --base-url <url>          Use another API base URL
           --max-tasks <n>           Max tasks for axl boss (default: 6)
           --steps <n>               Max steps for one agent (default: 12)
+          --plain                   Use the simple line prompt (no full-screen UI)
 
         The key is read from --key, then NVIDIA_API_KEY, then the active provider,
         then the config file.
@@ -1239,7 +1261,7 @@ private fun printHelp() {
     )
 }
 
-private fun printChatHelp() {
+internal fun printChatHelp() {
     println(
         """
         Chat commands:

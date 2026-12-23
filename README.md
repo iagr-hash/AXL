@@ -34,7 +34,9 @@ One-line install on any Linux or macOS computer with Java 17 or newer:
 curl -fsSL https://raw.githubusercontent.com/iagr-hash/AXL/gh-pages/install-cli.sh | sh
 ```
 
-The script downloads `dist/axl-cli.zip` from the project page and installs `axl` in `~/.local/bin`. You can also pass a local archive: `sh install.sh /path/to/axl-cli.zip`. It checks that Java 17 or newer is present and tells you what to install when it is missing.
+The script downloads `dist/axl-cli.zip` from the project page and installs `axl` in `~/.local/bin`. You can also pass a local archive: `sh install.sh /path/to/axl-cli.zip`. If Java 17 is not found, it downloads a private Java 17 runtime into `~/.local/share/axl-jre` and uses it.
+
+Run `axl` in a terminal to open the full-screen UI: header bar (model, session, key state), scrolling chat pane with streaming replies, input box with history, status line, slash-command menu with Tab completion, and filterable pickers for `/models` and `/sessions`. Use `axl --plain` (or `AXL_PLAIN=1`) for the simple line prompt. Piped input still runs one-shot mode.
 
 The key is also read from the `NVIDIA_API_KEY` environment variable or the `--key` flag. The config file is `~/.config/axl/config.properties` and only the owner can read it.
 
@@ -162,6 +164,6 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. A copy is in 
 
 ## Notes
 
-- The default model is `nvidia/nemotron-3.5-lightning-30b-a3b`. You can change it in the app or with `/model` in the CLI. The CLI starts with the banner AXL AGL CLI 2.1.
+- The default model is `nvidia/nemotron-3.5-lightning-30b-a3b`. You can change it in the app or with `/model` in the CLI. The CLI is AXL AGL CLI 2.2.
 - The API endpoint is `https://integrate.api.nvidia.com/v1`.
 - If a request fails because of the network, the app keeps your message and shows a Retry button. The Stop button keeps the partial reply.
